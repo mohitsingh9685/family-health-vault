@@ -11,9 +11,9 @@ export const profileSchema = z.object({
     .max(100, "Name is too long"),
 
   // Store DOB instead of age because DOB does not change.
-  dateOfBirth: z.string().optional().or(z.literal("")),
+  dateOfBirth: z.iso.date().refine((date) => date <= new Date().toISOString().slice(0, 10), "Date of birth cannot be in the future").optional().or(z.literal("")),
 
-  gender: z.string().optional().or(z.literal("")),
+  gender: z.string().trim().max(50).optional().or(z.literal("")),
 
   phone: z
     .string()

@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 // Relation: Frontend → Upload Complete API → S3 → PostgreSQL.
 
 import { NextResponse } from "next/server";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await readJson(request);
     const result = completeUploadSchema.safeParse(body);
 
     if (!result.success) {
@@ -49,6 +50,8 @@ export async function POST(request: Request) {
     try {
       await requireFamilyMember(session.user.id, familyId);
     } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
       if (error instanceof AuthorizationError) {
         return NextResponse.json(
           { error: error.message },
@@ -64,7 +67,7 @@ export async function POST(request: Request) {
       where: {
         id: medicalRecordId,
         userId: session.user.id,
-        uploadStatus: "PENDING",
+        uploadStatus: { in: ["PENDING", "UPLOADED"] },
         accesses: {
           some: {
             familyId,
@@ -79,6 +82,8 @@ export async function POST(request: Request) {
         { status: 404 },
       );
     }
+
+    if (medicalRecord.uploadStatus === "UPLOADED") return NextResponse.json({ medicalRecord });
 
     if (!medicalRecord.storageKey) {
       return NextResponse.json(
@@ -135,21 +140,31 @@ export async function POST(request: Request) {
     }
 
     // S3 metadata and content signature verified → mark as uploaded.
-    const updatedRecord = await prisma.medicalRecord.update({
+    await prisma.medicalRecord.updateMany({
       where: {
         id: medicalRecord.id,
+        userId: session.user.id,
+        uploadStatus: "PENDING",
+        accesses: { some: { familyId } },
       },
       data: {
         uploadStatus: "UPLOADED",
       },
     });
 
+    const updatedRecord = await prisma.medicalRecord.findFirst({ where: {
+      id: medicalRecord.id, userId: session.user.id, uploadStatus: "UPLOADED", accesses: { some: { familyId } },
+    } });
+    if (!updatedRecord) return NextResponse.json({ error: "Upload or access changed. Refresh and try again." }, { status: 409 });
+
     return NextResponse.json(
       { medicalRecord: updatedRecord },
       { status: 200 },
     );
   } catch (error) {
-    console.error(
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError(
       "Failed to complete medical record upload:",
       error,
     );

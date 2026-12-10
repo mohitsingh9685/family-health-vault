@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -23,7 +24,7 @@ export async function POST(
     }
 
     const { recordId } = await params;
-    const body = await request.json();
+    const body = await readJson(request);
 
     const result = createMedicalRecordAccessSchema.safeParse(body);
 
@@ -100,6 +101,7 @@ export async function POST(
         medicalRecordId: recordId,
         familyId,
         accessLevel: "VIEWER",
+        ownerId: session.user.id,
       },
     });
 
@@ -108,7 +110,9 @@ export async function POST(
       { status: 201 }
     );
   } catch (error) {
-    console.error("Failed to share medical record:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to share medical record:", error);
 
     return NextResponse.json(
       { error: "Failed to share medical record" },
@@ -170,7 +174,9 @@ export async function GET(
 
     return NextResponse.json({ accesses });
   } catch (error) {
-    console.error("Failed to fetch medical record access:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to fetch medical record access:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch medical record access" },

@@ -9,8 +9,17 @@ datasource db {
 
 model User {
   id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
+  username     String   @unique
+  // Retained for safe migration of existing accounts; never used for sign-in,
+  // shown in the app, or collected when creating a new account.
+  legacyEmail  String?  @unique(map: "User_email_key") @map("email")
+  recoveryEmail String? @unique
+  recoveryEmailVerifiedAt DateTime?
+  // Firebase is the sole password authority once a verified identity is linked.
+  firebaseUid String? @unique
+  accountEmail String? @unique
+  passwordHash String?
+  sessionVersion Int @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -19,10 +28,32 @@ model User {
   familyInvitations  FamilyInvitation[]
   medicalRecords     MedicalRecord[]
   healthMeasurements HealthMeasurement[]
+  recoveryTokens AccountRecoveryToken[]
 
   // New appointment relations
   createdAppointments Appointment[] @relation("CreatedAppointments")
   patientAppointments Appointment[] @relation("PatientAppointments")
+}
+
+enum AccountRecoveryPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model AccountRecoveryToken {
+  id String @id @default(uuid())
+  userId String
+  purpose AccountRecoveryPurpose
+  tokenHash String @unique
+  email String
+  sessionVersion Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+  @@index([expiresAt])
 }
 
 model Profile {
@@ -59,6 +90,9 @@ model FamilyMember {
 
   family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recordShares MedicalRecordAccess[]
+  measurementShares HealthMeasurementAccess[]
+  patientAppointments Appointment[]
 
   @@unique([userId, familyId])
   @@index([familyId])
@@ -99,18 +133,21 @@ model MedicalRecord {
 
   @@index([userId])
   @@index([userId, createdAt])
+  @@unique([id, userId])
 }
 
 model MedicalRecordAccess {
   id              String                    @id @default(uuid())
   medicalRecordId String
   familyId        String
+  ownerId         String
   accessLevel     MedicalRecordAccessLevel  @default(VIEWER)
   createdAt       DateTime                  @default(now())
   updatedAt       DateTime                  @updatedAt
 
-  medicalRecord MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Cascade)
+  medicalRecord MedicalRecord @relation(fields: [medicalRecordId, ownerId], references: [id, userId], onDelete: Cascade)
   family        Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  membership    FamilyMember  @relation(fields: [ownerId, familyId], references: [userId, familyId], onDelete: Cascade)
 
   @@unique([medicalRecordId, familyId])
   @@index([familyId])
@@ -140,6 +177,7 @@ model HealthMeasurement {
   @@index([userId, type])
   @@index([userId, measuredAt])
   @@index([userId, type, measuredAt])
+  @@unique([id, userId])
 }
 
 model LoginRateLimit {
@@ -152,16 +190,37 @@ model LoginRateLimit {
   @@index([updatedAt])
 }
 
+// Survives account deletion so a provider outage cannot lose identity cleanup.
+model FirebaseIdentityDeletion {
+  firebaseUid String @id
+  availableAt DateTime @default(now())
+  attempts Int @default(0)
+  completedAt DateTime?
+
+  @@index([completedAt, availableAt])
+}
+
+// Independent of User so account deletion cannot discard pending file cleanup.
+model StorageDeletion {
+  storageKey String @id
+  availableAt DateTime @default(now())
+  leaseUntil DateTime?
+  attempts Int @default(0)
+  @@index([availableAt])
+}
+
 model HealthMeasurementAccess {
   id            String                    @id @default(uuid())
   measurementId String
   familyId      String
+  ownerId       String
   accessLevel   MedicalRecordAccessLevel  @default(VIEWER)
   createdAt     DateTime                  @default(now())
   updatedAt     DateTime                  @updatedAt
 
-  measurement HealthMeasurement @relation(fields: [measurementId], references: [id], onDelete: Cascade)
+  measurement HealthMeasurement @relation(fields: [measurementId, ownerId], references: [id, userId], onDelete: Cascade)
   family      Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  membership  FamilyMember      @relation(fields: [ownerId, familyId], references: [userId, familyId], onDelete: Cascade)
 
   @@unique([measurementId, familyId])
   @@index([familyId])
@@ -227,14 +286,15 @@ model Appointment {
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   // [Appointment → Creator]
-  // User who created this appointment.
-  createdById String
-  createdBy User @relation("CreatedAppointments", fields: [createdById], references: [id], onDelete: Cascade)
+  // Preserve the patient's appointment when its creator deletes their account.
+  createdById String?
+  createdBy User? @relation("CreatedAppointments", fields: [createdById], references: [id], onDelete: SetNull)
 
   // [Appointment → Patient]
   // User who will attend the appointment.
   patientId String
   patient User @relation("PatientAppointments", fields: [patientId], references: [id], onDelete: Cascade)
+  patientMembership FamilyMember @relation(fields: [patientId, familyId], references: [userId, familyId], onDelete: Cascade)
 
   hospitalName String
   hospitalAddress String?
@@ -253,6 +313,7 @@ model Appointment {
   @@index([familyId, appointmentDate])
   @@index([createdById])
   @@index([patientId])
+  @@index([patientId, familyId])
 }
 
 enum AppointmentStatus {

@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -47,9 +48,11 @@ export async function GET() {
       })),
     });
   } catch (error) {
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
     // [Family Membership API → Error Handling]
     // Keep database details on the server.
-    console.error("Failed to fetch user families:", error);
+    logServerError("Failed to fetch user families:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch families" },

@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
  */
 export async function getUpcomingAppointments(
   familyId: string,
+  viewerUserId: string,
   limit = 3,
 ) {
   return prisma.appointment.findMany({
@@ -22,6 +23,7 @@ export async function getUpcomingAppointments(
       // familyId prevents appointments leaking between shared members'
       // other families.
       familyId,
+      family: { members: { some: { userId: viewerUserId } } },
 
       // [Appointment Status]
       // Visited appointments must never appear in upcoming lists.
@@ -39,7 +41,7 @@ export async function getUpcomingAppointments(
     include: {
       patient: {
         select: {
-          email: true,
+          username: true,
 
           profile: {
             select: {

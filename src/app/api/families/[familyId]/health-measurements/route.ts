@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -40,6 +41,7 @@ export async function GET(
         accesses: {
           some: {
             familyId,
+            family: { members: { some: { userId: session.user.id } } },
           },
         },
       },
@@ -75,6 +77,8 @@ export async function GET(
       measurements,
     });
   } catch (error) {
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
     if (error instanceof AuthorizationError) {
       return NextResponse.json(
         { error: "Forbidden" },
@@ -82,7 +86,7 @@ export async function GET(
       );
     }
 
-    console.error(
+    logServerError(
       "Failed to fetch family health measurements:",
       error
     );

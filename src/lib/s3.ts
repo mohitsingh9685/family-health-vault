@@ -11,6 +11,8 @@ import {
    GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
+  DeleteObjectCommand,
+  ListObjectVersionsCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -38,6 +40,7 @@ if (!region || !accessKeyId || !secretAccessKey || !bucketName) {
 // This client is created only on the server.
 export const s3Client = new S3Client({
   region,
+  requestChecksumCalculation: "WHEN_REQUIRED",
   credentials: {
     accessKeyId,
     secretAccessKey,
@@ -54,18 +57,41 @@ export const s3Client = new S3Client({
 export async function createUploadUrl(
   key: string,
   contentType: string,
+  contentLength: number,
 ) {
   const command = new PutObjectCommand({
     Bucket: bucketName,
     Key: key,
     ContentType: contentType,
+    ContentLength: contentLength,
+    IfNoneMatch: "*",
   });
 
   // The URL is valid for only 5 minutes.
   // Short expiration reduces the impact of URL leakage.
   return getSignedUrl(s3Client, command, {
     expiresIn: 300,
+    signableHeaders: new Set(["content-type", "content-length", "if-none-match"]),
   });
+}
+
+export async function deleteStoredFile(key: string) {
+  // Delete every version and delete marker, including on versioned buckets.
+  // An IAM failure is retried by the durable queue, never treated as success.
+  let keyMarker: string | undefined;
+  let versionMarker: string | undefined;
+  do {
+    const page = await s3Client.send(new ListObjectVersionsCommand({
+      Bucket: bucketName, Prefix: key, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
+    }));
+    for (const version of [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])]) {
+      if (version.Key === key) await s3Client.send(new DeleteObjectCommand({
+        Bucket: bucketName, Key: key, VersionId: version.VersionId,
+      }));
+    }
+    keyMarker = page.IsTruncated ? page.NextKeyMarker : undefined;
+    versionMarker = page.IsTruncated ? page.NextVersionIdMarker : undefined;
+  } while (keyMarker);
 }
 
 // -----------------------------------------------------------------------------
@@ -121,6 +147,7 @@ export async function createDownloadUrl(key: string) {
   const command = new GetObjectCommand({
     Bucket: bucketName,
     Key: key,
+    ResponseCacheControl: "private, no-store, max-age=0",
   });
 
   return getSignedUrl(s3Client, command, {

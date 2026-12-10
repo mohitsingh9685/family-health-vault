@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -119,7 +120,9 @@ const viewUrl = await createDownloadUrl(record.storageKey);
 // Browser will open PDF instead of displaying JSON.
 return NextResponse.redirect(viewUrl);
   } catch (error) {
-    console.error("Failed to create medical record view URL:", error);
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
+    logServerError("Failed to create medical record view URL:", error);
 
     return NextResponse.json(
       { error: "Failed to open medical record" },

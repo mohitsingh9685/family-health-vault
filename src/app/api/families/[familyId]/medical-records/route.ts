@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -41,6 +42,7 @@ export async function GET(
         accesses: {
           some: {
             familyId,
+            family: { members: { some: { userId: session.user.id } } },
           },
         },
       },
@@ -72,6 +74,8 @@ export async function GET(
       medicalRecords,
     });
   } catch (error) {
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
     // [Authorization → API]
     // Convert authorization failures into a safe response.
     if (error instanceof AuthorizationError) {
@@ -81,7 +85,7 @@ export async function GET(
       );
     }
 
-    console.error(
+    logServerError(
       "Failed to fetch family medical records:",
       error
     );

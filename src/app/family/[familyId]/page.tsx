@@ -1,20 +1,20 @@
 import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import Sidebar from "@/components/dashboard/sidebar";
+import AppNavigation from "@/components/layout/app-navigation";
 import { prisma } from "@/lib/prisma";
 
 // [Family Dashboard → Invitation UI]
 // Client component for generating invitation codes.
-import { InviteCode } from "./invite-code";
+import { InvitationCode } from "@/components/family/invitation-code";
 
 // [Family Dashboard → Member Actions]
 // Client component for removing members and leaving a family.
-import { MemberActions } from "./member-actions";
+import { MemberActions } from "@/components/family/member-actions";
 
 // [Family Dashboard → Family Settings]
 // Client component for renaming and deleting a family.
-import { FamilySettings } from "./family-settings";
+import { FamilySettings } from "@/components/family/family-settings";
 
 type FamilyPageProps = {
   params: Promise<{
@@ -60,7 +60,7 @@ export default async function FamilyPage({
               user: {
                 select: {
                   id: true,
-                  email: true,
+                  username: true,
                 },
               },
             },
@@ -85,7 +85,7 @@ export default async function FamilyPage({
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-950">
-      <Sidebar
+      <AppNavigation
         familyId={family.id}
         familyName={family.name}
         familyRole={membership.role}
@@ -126,7 +126,7 @@ export default async function FamilyPage({
                 {/* [Family Dashboard → Member Information] */}
                 <div className="min-w-0">
                   <p className="font-medium text-slate-950">
-                    {member.user.email}
+                    {member.user.username}
                   </p>
 
                   <p className="text-sm text-slate-500">
@@ -141,7 +141,7 @@ export default async function FamilyPage({
                 <MemberActions
                   familyId={family.id}
                   memberId={member.id}
-                  memberLabel={member.user.email}
+                  memberLabel={member.user.username}
                   isOwner={isOwner}
                   isCurrentUser={
                     member.user.id === session.user.id
@@ -156,7 +156,7 @@ export default async function FamilyPage({
         {/* [Family Dashboard → Owner Invitation]
             Only the OWNER sees invitation controls.
             The API independently verifies OWNER authorization. */}
-        <InviteCode
+        <InvitationCode
           familyId={family.id}
           isOwner={isOwner}
         />

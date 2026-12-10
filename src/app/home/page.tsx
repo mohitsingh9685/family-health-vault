@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import Dashboard from "@/components/dashboard/dashboard";
+import HealthDashboard from "@/components/dashboard/health-dashboard";
 import { getUpcomingAppointments } from "@/lib/appointments";
 import { getFamilyOverview } from "@/lib/dashboard/get-family-overview";
 import {
@@ -122,6 +122,7 @@ export default async function HomePage({
 
   const upcomingAppointments = await getUpcomingAppointments(
     membership.familyId,
+    userId,
   );
 
   const userVitals = await getUserVitals(userId);
@@ -150,6 +151,7 @@ const recentMedicalRecords =
           accesses: {
             some: {
               familyId: membership.familyId,
+              family: { members: { some: { userId } } },
             },
           },
         },
@@ -163,7 +165,7 @@ const recentMedicalRecords =
       user: {
         select: {
           id: true,
-          email: true,
+          username: true,
           profile: {
             select: {
               name: true,
@@ -180,11 +182,11 @@ const recentMedicalRecords =
 
   const currentUserName =
     familyOverview.find((member) => member.userId === userId)?.name ||
-    session.user.email?.split("@")[0] ||
+    session.user.username ||
     "User";
 
   return (
-    <Dashboard
+    <HealthDashboard
       familyId={membership.familyId}
       familyName={membership.family.name}
       familyRole={membership.role}

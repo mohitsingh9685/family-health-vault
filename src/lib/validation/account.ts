@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { passwordSchema } from "./password";
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1).max(72),
-    newPassword: z.string().min(8).max(72),
+    currentPassword: passwordSchema(1),
+    newPassword: passwordSchema(8),
   })
   .refine(
     ({ currentPassword, newPassword }) =>

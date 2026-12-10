@@ -42,7 +42,7 @@ export default function StartFamilyPage() {
 
       // [Family API → Family Page]
       // The API returns the newly created family's ID.
-      router.push(`/home?familyId=${data.familyId}`);
+      router.push(`/home?familyId=${data.id}`);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {

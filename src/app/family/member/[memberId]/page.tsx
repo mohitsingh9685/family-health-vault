@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import Sidebar from "@/components/dashboard/sidebar";
+import AppNavigation from "@/components/layout/app-navigation";
 import VitalCard from "@/components/dashboard/vital-card";
+import { latestMeasurements } from "@/lib/dashboard/latest-measurements";
+import { formatMeasurement } from "@/lib/measurements";
 import { prisma } from "@/lib/prisma";
 
 export default async function FamilyMemberPage({
@@ -35,7 +37,7 @@ export default async function FamilyMemberPage({
       role: true,
       user: {
         select: {
-          email: true,
+          username: true,
           profile: {
             select: {
               name: true,
@@ -71,31 +73,7 @@ export default async function FamilyMemberPage({
   }
 
   const isViewingOwnData = familyMember.userId === session.user.id;
-  const measurements = await prisma.healthMeasurement.findMany({
-    where: {
-      userId: familyMember.userId,
-      ...(isViewingOwnData
-        ? {}
-        : {
-            accesses: {
-              some: {
-                familyId: familyMember.family.id,
-              },
-            },
-          }),
-    },
-    select: {
-      type: true,
-      value: true,
-      systolic: true,
-      diastolic: true,
-      measuredAt: true,
-    },
-    orderBy: {
-      measuredAt: "desc",
-    },
-    take: 20,
-  });
+  const measurements = await latestMeasurements([familyMember.userId], session.user.id, familyMember.family.id);
 
   const bloodPressure = measurements.find(
     (measurement) => measurement.type === "BLOOD_PRESSURE",
@@ -111,12 +89,12 @@ export default async function FamilyMemberPage({
   );
   const memberName =
     familyMember.user.profile?.name ||
-    familyMember.user.email.split("@")[0];
+    familyMember.user.username;
   const viewerRole = familyMember.family.members[0]?.role ?? "MEMBER";
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-950">
-      <Sidebar
+      <AppNavigation
         familyId={familyMember.family.id}
         familyName={familyMember.family.name}
         familyRole={viewerRole}
@@ -136,8 +114,8 @@ export default async function FamilyMemberPage({
 
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               <div>
-                <p className="text-sm text-slate-500">Email</p>
-                <p className="font-medium">{familyMember.user.email}</p>
+                <p className="text-sm text-slate-500">Username</p>
+                <p className="font-medium">{familyMember.user.username}</p>
               </div>
               <div>
                 <p className="text-sm text-slate-500">Role</p>
@@ -161,30 +139,22 @@ export default async function FamilyMemberPage({
             <div className="grid gap-4 md:grid-cols-4">
               <VitalCard
                 title="Blood Pressure"
-                value={
-                  bloodPressure
-                    ? `${bloodPressure.systolic}/${bloodPressure.diastolic}`
-                    : "--"
-                }
-                unit="mmHg"
+                value={formatMeasurement(bloodPressure)}
                 icon="❤️"
               />
               <VitalCard
                 title="Weight"
-                value={weight?.value?.toString() || "--"}
-                unit="kg"
+                value={formatMeasurement(weight)}
                 icon="⚖️"
               />
               <VitalCard
                 title="Sugar"
-                value={bloodSugar?.value?.toString() || "--"}
-                unit="mg/dL"
+                value={formatMeasurement(bloodSugar)}
                 icon="🩸"
               />
               <VitalCard
                 title="SpO₂"
-                value={oxygen?.value?.toString() || "--"}
-                unit="%"
+                value={formatMeasurement(oxygen)}
                 icon="🫁"
               />
             </div>

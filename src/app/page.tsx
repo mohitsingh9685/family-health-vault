@@ -24,15 +24,18 @@ export default function Home() {
             information for your family — all in one place.
           </p>
 
-          {/* [Homepage → Primary CTA]
-              Authentication options already exist in the header,
-              so the hero only needs one primary action. */}
-          <div className="mt-9">
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/signup"
               className="inline-flex rounded-xl bg-slate-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
             >
               Get started
+            </Link>
+            <Link
+              href="/signin"
+              className="inline-flex rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white"
+            >
+              Sign in
             </Link>
           </div>
         </div>

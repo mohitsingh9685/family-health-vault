@@ -1,0 +1,41 @@
+name: Validate
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vault_test
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vault_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_USER: vault_test
+      POSTGRES_PASSWORD: local_test_only
+      DATABASE_URL: postgresql://vault_test:local_test_only@127.0.0.1:5432/postgres
+      AUTH_SECRET: build-only-placeholder-not-a-deployment-secret
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test-only
+      AWS_SECRET_ACCESS_KEY: test-only
+      AWS_S3_BUCKET_NAME: test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:validate
+      - run: npm test
+      - run: npm run lint
+      - run: npm run test:integration
+      - run: npx --yes firebase-tools@15.31.0 emulators:exec --project demo-family-health-vault --config firebase.test.json --only auth "npm run test:firebase"
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm audit --audit-level=high
