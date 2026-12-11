@@ -1,5 +1,7 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { signOut } from "next-auth/react";
@@ -67,12 +69,12 @@ export default function ResetPasswordPage() {
             <form onSubmit={submit} className="space-y-5">
               <div>
                 <label htmlFor="new-password" className="block text-sm font-medium">New password</label>
-                <input id="new-password" name="newPassword" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} maxLength={72} aria-describedby="password-help" required disabled={pending} className={recoveryInputClass} />
+                <PasswordInput id="new-password" name="newPassword" fieldLabel="new password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={8} maxLength={72} aria-describedby="password-help" required disabled={pending} className={recoveryInputClass} />
                 <p id="password-help" className="mt-2 text-xs text-slate-500">Use at least 8 characters. The limit is 72 bytes; some characters use more than one byte.</p>
               </div>
               <div>
                 <label htmlFor="confirm-password" className="block text-sm font-medium">Confirm new password</label>
-                <input id="confirm-password" name="confirmation" type="password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={8} maxLength={72} required disabled={pending} className={recoveryInputClass} />
+                <PasswordInput id="confirm-password" name="confirmation" fieldLabel="password confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="new-password" minLength={8} maxLength={72} required disabled={pending} className={recoveryInputClass} />
               </div>
               <p className="text-sm text-slate-600">Changing your password signs out your account on all devices.</p>
               <RecoveryError message={error} />

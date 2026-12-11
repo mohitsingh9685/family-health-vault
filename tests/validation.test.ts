@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { signupSchema, loginSchema } from "../src/lib/validation/auth";
 import { changePasswordSchema } from "../src/lib/validation/account";
 import { createHealthMeasurementSchema } from "../src/lib/validation/health-measurement";
-import { profileSchema } from "../src/lib/validation/profile";
+import { normalizeProfilePhone, profileSchema } from "../src/lib/validation/profile";
 import { canonicalValue, formatMeasurement } from "../src/lib/measurements";
 import { hashPassword, verifyPassword } from "../src/lib/password";
 import { readJson, RequestError } from "../src/lib/http";
@@ -50,4 +50,13 @@ test("JSON parser bounds streamed bodies and rejects non-object input", async ()
   await assert.rejects(readJson(request("{}", "text/plain")), (e: unknown) => e instanceof RequestError && e.status === 415);
   await assert.rejects(readJson(request(JSON.stringify({ data: "x".repeat(17000) }))), (e: unknown) => e instanceof RequestError && e.status === 413);
   assert.deepEqual(await readJson(request('{"title":"report"}')), { title: "report" });
+});
+
+test("profile phone validation follows the selected country's numbering plan", () => {
+  assert.equal(normalizeProfilePhone("98765 43210", "IN"), "+919876543210");
+  assert.equal(normalizeProfilePhone("98765 4321", "IN"), null);
+  assert.equal(normalizeProfilePhone("020 7946 0018", "GB"), "+442079460018");
+  assert.equal(normalizeProfilePhone("+442079460018", "IN"), null);
+  assert.equal(profileSchema.safeParse({ name: "Test User", phone: "+91987654321" }).success, false);
+  assert.equal(profileSchema.parse({ name: "Test User", phone: "+44 20 7946 0018" }).phone, "+442079460018");
 });

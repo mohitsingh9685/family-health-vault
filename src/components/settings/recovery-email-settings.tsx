@@ -1,5 +1,7 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
@@ -163,7 +165,7 @@ export default function RecoveryEmailSettings() {
               {(settings.configured || canRemove) && (
                 <div>
                   <label htmlFor="recovery-current-password" className="block text-sm font-medium text-slate-900">Current password</label>
-                  <input id="recovery-current-password" name="currentPassword" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" required disabled={disabled} className={recoveryInputClass} />
+                  <PasswordInput id="recovery-current-password" name="currentPassword" fieldLabel="current password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" required disabled={disabled} className={recoveryInputClass} />
                   <p className="mt-2 text-xs text-slate-500">Enter your password to confirm changes to your recovery email.</p>
                 </div>
               )}

@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./app-navigation.module.css";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -68,7 +70,7 @@ export default function AppNavigation({
 
   return (
     <>
-    <details className="fixed bottom-4 right-4 z-50 max-h-[80vh] overflow-auto rounded-xl border border-slate-200 bg-white p-3 shadow-lg lg:hidden">
+    <details className={`${styles.menu} z-50 rounded-xl border border-slate-200 bg-white p-3 shadow-lg`}>
       <summary className="cursor-pointer px-3 py-2 font-semibold text-teal-800">Menu</summary>
       <nav aria-label="Mobile navigation" className="mt-2 flex flex-col gap-1">
         {navigation.map((item) => <Link key={item.href} href={item.href} className="rounded-lg px-3 py-2 text-sm text-slate-700">{item.name}</Link>)}
@@ -76,20 +78,20 @@ export default function AppNavigation({
         <button onClick={() => signOut({ callbackUrl: "/signin" })} className="px-3 py-2 text-left text-sm text-red-700">Log out</button>
       </nav>
     </details>
-    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+    <aside className={`${styles.sidebar} border-r border-slate-200 bg-white`}>
       {/* Application branding */}
-      <div className="flex h-20 items-center border-b px-7">
-        <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-100 font-bold text-teal-700">
+      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 font-bold text-teal-700">
           ♥
         </div>
 
-        <span className="text-lg font-semibold text-slate-900">
+        <span className="text-sm font-semibold text-slate-900">
           Family Health Vault
         </span>
       </div>
 
       {/* Main application navigation */}
-      <nav className="flex-1 space-y-2 p-5">
+      <nav className="space-y-1 p-3">
         {navigation.map((item) => {
           const Icon = item.icon;
           const active =
@@ -100,7 +102,7 @@ export default function AppNavigation({
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-medium transition ${
+              className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
                 active
                   ? "bg-teal-50 text-teal-700"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -114,7 +116,7 @@ export default function AppNavigation({
       </nav>
 
       {familyName && (
-        <div className="m-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="m-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-700">
               {familyName.charAt(0).toUpperCase()}
@@ -138,11 +140,11 @@ export default function AppNavigation({
         </div>
       )}
 
-      <div className="border-t border-slate-200 p-4">
+      <div className="border-t border-slate-200 p-3">
         <button
           type="button"
           onClick={() => signOut({ callbackUrl: "/signin" })}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-red-50 hover:text-red-700"
         >
           <LogOut size={18} aria-hidden="true" />
           Log out

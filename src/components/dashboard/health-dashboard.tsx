@@ -1,3 +1,5 @@
+import styles from "./health-dashboard.module.css";
+
 import Link from "next/link";
 import {
   Activity,
@@ -110,11 +112,7 @@ export default function HealthDashboard({
           detail: `${nextAppointment.hospitalName} · ${formatAppointmentDate(nextAppointment.appointmentDate, nextAppointment.timeZone)}`,
           href: `/appointments?familyId=${encodeURIComponent(familyId)}`,
         }
-      : {
-          title: "No dashboard actions pending",
-          detail: "Add a measurement or appointment when something changes.",
-          href: `/health-records?familyId=${familyId}`,
-        });
+      : null);
 
   const vitalCards = [
     {
@@ -172,7 +170,7 @@ export default function HealthDashboard({
       />
 
       <div className="min-w-0 flex-1">
-        <header className="flex min-h-20 items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4 lg:px-8">
+        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3 lg:px-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               {new Intl.DateTimeFormat("en-IN", {
@@ -238,9 +236,9 @@ export default function HealthDashboard({
           </Link>
         </nav>
 
-        <div className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6 lg:px-7">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <section className="rounded-2xl bg-gradient-to-br from-teal-700 to-teal-800 p-6 text-white shadow-sm">
+        <div className="mx-auto max-w-[1480px] px-4 py-4 sm:px-6 lg:px-7">
+          <div className={notice ? styles.columns : undefined}>
+            <section className={`${styles.summary} rounded-2xl p-4 text-white shadow-sm`}>
               <p className="text-xs font-semibold uppercase tracking-wide text-teal-100">
                 Family health summary
               </p>
@@ -259,30 +257,32 @@ export default function HealthDashboard({
                     · {recentMedicalRecords.length} recent records
                   </p>
                 </div>
-                <div className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/10 md:flex">
+                <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 md:flex">
                   <Activity size={34} aria-hidden="true" />
                 </div>
               </div>
             </section>
 
-            <Link
-              href={notice.href}
-              className="rounded-2xl border border-amber-200 bg-amber-50 p-6 transition hover:border-amber-300"
-            >
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-                Dashboard notice
-              </p>
-              <h2 className="mt-2 font-semibold text-slate-950">
-                {notice.title}
-              </h2>
-              <p className="mt-2 text-sm text-amber-800">
-                {notice.detail} <span aria-hidden="true">›</span>
-              </p>
-            </Link>
+            {notice && (
+              <Link
+                href={notice.href}
+                className="rounded-2xl border border-amber-200 bg-amber-50 p-4 transition hover:border-amber-300"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                  Dashboard notice
+                </p>
+                <h2 className="mt-2 font-semibold text-slate-950">
+                  {notice.title}
+                </h2>
+                <p className="mt-2 text-sm text-amber-800">
+                  {notice.detail} <span aria-hidden="true">›</span>
+                </p>
+              </Link>
+            )}
           </div>
 
-          <section className="mt-6">
-            <div className="mb-4">
+          <section className="mt-4">
+            <div className="mb-3">
               <h2 className="text-lg font-semibold text-slate-950">
                 Your latest vitals
               </h2>
@@ -291,21 +291,21 @@ export default function HealthDashboard({
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className={styles.vitals}>
               {vitalCards.map((vital) => {
                 const Icon = vital.icon;
 
                 return (
                   <article
                     key={vital.title}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-medium text-slate-500">
                           {vital.title}
                         </p>
-                        <p className="mt-3 text-3xl font-bold tracking-tight text-slate-950">
+                        <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
                           {vital.value}
                           {vital.value !== "--" && (
                             <span className="ml-2 text-xs font-medium text-slate-500">
@@ -320,7 +320,7 @@ export default function HealthDashboard({
                         <Icon size={20} aria-hidden="true" />
                       </div>
                     </div>
-                    <p className="mt-4 text-xs font-medium text-slate-500">
+                    <p className="mt-2 text-xs font-medium text-slate-500">
                       {vital.note}
                     </p>
                   </article>
@@ -329,14 +329,14 @@ export default function HealthDashboard({
             </div>
           </section>
 
-          <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className={`mt-4 ${styles.columns}`}>
             <DashboardHealthTrends
               familyId={familyId}
               trends={trends}
               latestVitals={latestVitals}
             />
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-950">
@@ -356,7 +356,7 @@ export default function HealthDashboard({
 
               <div className="mt-5 space-y-3">
                 {upcomingAppointments.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center">
+                  <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center">
                     <CalendarDays
                       className="mx-auto text-slate-400"
                       size={26}
@@ -418,8 +418,8 @@ export default function HealthDashboard({
             </section>
           </div>
 
-          <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className={`mt-4 ${styles.columns}`}>
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-950">
@@ -474,7 +474,7 @@ export default function HealthDashboard({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-950">
@@ -494,7 +494,7 @@ export default function HealthDashboard({
 
               <div className="mt-5 space-y-3">
                 {recentMedicalRecords.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center">
+                  <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center">
                     <FileText
                       className="mx-auto text-slate-400"
                       size={26}

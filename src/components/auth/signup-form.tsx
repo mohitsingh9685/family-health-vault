@@ -1,8 +1,10 @@
 
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { usernameSchema } from "@/lib/validation/username";
@@ -20,7 +22,8 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
   // Local state manages only form values and UI feedback.
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [verification, setVerification] = useState<{ username: string; email: string; password: string; startedAt: number } | null>(null);
+  const [verificationStopped, setVerificationStopped] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,7 +48,7 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
 
   useEffect(() => {
     // A server-confirmed rejection stays authoritative for this username.
-    if (!validUsername || isSubmitting || isUsernameTaken) return;
+    if (!validUsername || isSubmitting || isUsernameTaken || verification) return;
 
     const controller = new AbortController();
     let active = true;
@@ -79,13 +82,68 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [validUsername, isSubmitting, isUsernameTaken]);
+  }, [validUsername, isSubmitting, isUsernameTaken, verification]);
+
+  const finishSignup = useCallback(async (username: string, password: string) => {
+    const result = await signIn("credentials", { username, password, redirect: false });
+    if (!result || result.error) {
+      setError("Your account was created. Sign in to continue to profile setup.");
+      return false;
+    }
+    router.replace("/onboarding/profile");
+    router.refresh();
+    return true;
+  }, [router]);
+
+  useEffect(() => {
+    if (!verification || verificationStopped) return;
+    const controller = new AbortController();
+    let timer: number;
+
+    async function check() {
+      if (!verification || controller.signal.aborted) return;
+      if (Date.now() - verification.startedAt > 15 * 60_000) {
+        setError("This verification check expired. If you verified your email, restart signup with the same details.");
+        setVerificationStopped(true);
+        return;
+      }
+      try {
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...verification, checkVerification: true }),
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (response.status === 201) {
+          if (!(await finishSignup(verification.username, verification.password))) {
+            setVerificationStopped(true);
+          }
+          return;
+        }
+        if (response.status < 500 && ![202, 429].includes(response.status)) {
+          const data = await response.json();
+          setError(typeof data.error === "string" ? data.error : "Could not finish signup.");
+          setVerificationStopped(true);
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      timer = window.setTimeout(check, 10_000);
+    }
+
+    timer = window.setTimeout(check, 2_000);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [verification, verificationStopped, finishSignup]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
-    setMessage("");
     const submittedEmail = accountEmailSchema.safeParse(email);
     if (requiresEmail && !submittedEmail.success) { setError("Enter a valid email address."); return; }
     const submittedUsername = usernameSchema.safeParse(username);
@@ -131,45 +189,12 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
         return;
       }
       if (response.status === 202) {
-        setMessage(data.message ?? "Verify your email, then return to finish creating your account.");
+        if (submittedEmail.success) setVerification({ username: normalizedUsername, email: submittedEmail.data, password, startedAt: Date.now() });
         setPassword("");
         return;
       }
 
-      // ------------------------------------------------------------
-      // [Signup → Auth.js]
-      //
-      // The signup API creates the database account.
-      // Auth.js now creates the authenticated session.
-      //
-      // This removes the unnecessary second signin step.
-      // ------------------------------------------------------------
-      const signInResult = await signIn("credentials", {
-        username: normalizedUsername,
-        password,
-        redirect: false,
-      });
-
-      // [Auth.js → Signup UI]
-      // If Auth.js could not create the session, do not continue
-      // into protected onboarding pages.
-      if (!signInResult || signInResult.error) {
-        setError(
-          signInResult?.error === "CredentialsSignin" && signInResult.code === "rate_limited"
-            ? "Your account was created. Too many sign-in attempts; wait up to 15 minutes, then sign in."
-            : "Account was created, but automatic sign in failed. Please sign in manually.",
-        );
-        return;
-      }
-
-      // ------------------------------------------------------------
-      // [Auth.js Session → Profile Onboarding]
-      //
-      // The user is now authenticated, so they can safely enter
-      // the protected onboarding/profile flow.
-      // ------------------------------------------------------------
-      router.push("/onboarding/profile");
-      router.refresh();
+      await finishSignup(normalizedUsername, password);
     } catch {
       // [Network/Auth.js → Signup UI]
       // Handle unexpected network or authentication failures.
@@ -177,6 +202,30 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (verification) {
+    return (
+      <section className="mx-auto max-w-md px-6 py-20 text-center">
+        <h1 className="text-3xl font-bold text-slate-950">Check your email</h1>
+        <p className="mt-4 text-slate-600">
+          Open the verification link sent to <strong>{verification.email}</strong>.
+          Keep this tab open. Profile setup will open here automatically.
+        </p>
+        {error ? <p role="alert" className="mt-4 text-red-700">{error}</p>
+          : <p role="status" className="mt-4 text-teal-700">Waiting for email verification…</p>}
+        {verificationStopped && (
+          <div className="mt-6 flex justify-center gap-4">
+            <Link href="/signin" className="font-semibold text-teal-700">Sign in</Link>
+            <button type="button" className="font-semibold text-teal-700" onClick={() => {
+              setVerification(null);
+              setVerificationStopped(false);
+              setError("");
+            }}>Restart signup</button>
+          </div>
+        )}
+      </section>
+    );
   }
 
   return (
@@ -272,10 +321,9 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
               Password
             </label>
 
-            <input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
@@ -287,7 +335,6 @@ export default function SignupForm({ requiresEmail }: { requiresEmail: boolean }
             />
 
             {/* [Signup API/Auth.js → Error UI] */}
-            {message && <p role="status" className="mt-4 rounded-lg bg-teal-50 px-3 py-3 text-sm text-teal-900">{message}</p>}
             {error && (
               <p
                 role="alert"

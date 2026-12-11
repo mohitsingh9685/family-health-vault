@@ -63,8 +63,11 @@ test("registration verifies email before creating a vault and supports either si
   assert.equal(await prisma.user.findUnique({ where: { username } }), null);
   assert.equal(await browser.signIn(username), null);
   const code = await lastCode(email, "VERIFY_EMAIL");
+  assert.equal((await browser.json("/api/auth/signup", { username, email, password, checkVerification: true })).status, 202);
+  assert.equal(await lastCode(email, "VERIFY_EMAIL"), code);
   assert.equal((await emulatorRequest("update", { oobCode: code })).status, 200);
-  assert.equal((await browser.json("/api/auth/signup", { username: "Firebase_New", email: email.toUpperCase(), password })).status, 201);
+  assert.equal((await browser.json("/api/auth/signup", { username: "Firebase_New", email: email.toUpperCase(), password, checkVerification: true })).status, 201);
+  assert.equal((await browser.json("/api/auth/signup", { username, email, password, checkVerification: true })).status, 201);
   const byName = await browser.signIn("FIREBASE_NEW");
   const byEmail = await new Browser().signIn(email.toUpperCase());
   assert.ok(byName?.id); assert.equal(byName.id, byEmail?.id);

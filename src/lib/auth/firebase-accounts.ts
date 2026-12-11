@@ -4,7 +4,7 @@ import { transaction } from "@/lib/transaction";
 import { RequestError, logServerError } from "@/lib/http";
 import { verifyPassword } from "@/lib/password";
 import { rateLimitKey, reserveAttempt } from "./rate-limit";
-import { firebaseAuth, firebaseConfiguration, firebaseCreateOrSignIn, firebaseSendPasswordReset, firebaseSendVerification, type FirebaseIdentity } from "./firebase";
+import { firebaseAuth, firebaseConfiguration, firebaseCreateOrSignIn, firebasePasswordSignIn, firebaseSendPasswordReset, firebaseSendVerification, type FirebaseIdentity } from "./firebase";
 
 async function emailBudget(email: string, purpose: string) {
   if (!(await reserveAttempt(rateLimitKey(`firebase-${purpose}`, email), 3, 15 * 60_000)) ||
@@ -22,17 +22,23 @@ async function ensureUnlinked(identity: FirebaseIdentity) {
   }
 }
 
-export async function registerFirebaseAccount(username: string, email: string, password: string) {
+export async function registerFirebaseAccount(username: string, email: string, password: string, checkVerification = false) {
   firebaseConfiguration();
-  if (await prisma.user.findUnique({ where: { username }, select: { id: true } })) {
+  if (!checkVerification && await prisma.user.findUnique({ where: { username }, select: { id: true } })) {
     throw new RequestError("Username already taken", 409);
   }
-  const identity = await firebaseCreateOrSignIn(email, password);
+  const identity = await (checkVerification ? firebasePasswordSignIn : firebaseCreateOrSignIn)(email, password);
+  if (checkVerification && identity.verified) {
+    const existing = await prisma.user.findUnique({ where: { firebaseUid: identity.uid }, select: { id: true, username: true } });
+    if (existing?.username === username) return existing;
+  }
   await ensureUnlinked(identity);
   if (!identity.verified) {
-    await emailBudget(identity.email, "verification");
-    await firebaseSendVerification(identity);
-    return { verificationRequired: true as const, message: "Check your email and verify the address. Then return here and select Create account again to finish registration." };
+    if (!checkVerification) {
+      await emailBudget(identity.email, "verification");
+      await firebaseSendVerification(identity);
+    }
+    return { verificationRequired: true as const };
   }
   try {
     return await transaction(async (tx) => {

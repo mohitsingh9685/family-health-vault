@@ -12,6 +12,7 @@ export function InvitationCode({
   isOwner,
 }: InvitationCodeProps) {
   const [code, setCode] = useState("");
+  const [copyStatus, setCopyStatus] = useState<{ code: string; copied: boolean }>();
   const [error, setError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -38,6 +39,7 @@ export function InvitationCode({
         return;
       }
 
+      setCopyStatus(undefined);
       setCode(data.code);
     } catch {
       // [Network → Family Dashboard]
@@ -46,6 +48,17 @@ export function InvitationCode({
       setIsGenerating(false);
     }
   }
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyStatus({ code, copied: true });
+    } catch {
+      setCopyStatus({ code, copied: false });
+    }
+  }
+
+  const copied = copyStatus?.code === code && copyStatus.copied;
 
   // [Authorization → Family Dashboard]
   // Non-owners should not see the invitation controls.
@@ -78,8 +91,24 @@ export function InvitationCode({
             Invitation code
           </p>
 
-          <p className="mt-2 break-all font-mono text-xl font-bold tracking-widest text-slate-950">
-            {code}
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <p className="break-all font-mono text-xl font-bold tracking-widest text-slate-950">
+              {code}
+            </p>
+            <button
+              type="button"
+              onClick={copyCode}
+              disabled={isGenerating}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-50"
+              aria-label={copied ? "Invitation code copied" : "Copy invitation code"}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <p role="status" className={copyStatus?.code === code && !copied ? "mt-2 text-sm text-slate-600" : "sr-only"}>
+            {copyStatus?.code === code && (copied
+              ? "Invitation code copied."
+              : "Couldn’t copy the code. Select it and copy it manually.")}
           </p>
 
           <p className="mt-2 text-sm text-slate-500">

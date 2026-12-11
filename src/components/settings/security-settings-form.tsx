@@ -1,5 +1,7 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import { FormEvent, useState } from "react";
 import { LogOut } from "lucide-react";
 import { signOut } from "next-auth/react";
@@ -70,9 +72,8 @@ export default function SecuritySettingsForm() {
             >
               Current password
             </label>
-            <input
-              id="current-password"
-              type="password"
+            <PasswordInput
+              id="current-password" fieldLabel="current password"
               required
               maxLength={72}
               autoComplete="current-password"
@@ -90,9 +91,8 @@ export default function SecuritySettingsForm() {
               >
                 New password
               </label>
-              <input
-                id="new-password"
-                type="password"
+              <PasswordInput
+                id="new-password" fieldLabel="new password"
                 required
                 minLength={8}
                 maxLength={72}
@@ -110,9 +110,8 @@ export default function SecuritySettingsForm() {
               >
                 Confirm new password
               </label>
-              <input
-                id="confirm-password"
-                type="password"
+              <PasswordInput
+                id="confirm-password" fieldLabel="password confirmation"
                 required
                 minLength={8}
                 maxLength={72}

@@ -20,8 +20,12 @@ export async function POST(req: Request) {
     if (firebaseEnabled()) {
       const input = firebaseSignupSchema.safeParse(body);
       if (!input.success) return Response.json({ error: input.error.issues[0]?.message ?? "Enter a valid username, email, and password." }, { status: 400 });
-      if (!(await reservePublicRequest("signup", req, 50, 5))) return rateLimitResponse();
-      const account = await registerFirebaseAccount(input.data.username, input.data.email, input.data.password);
+      const checkVerification = body.checkVerification === true;
+      const allowed = checkVerification
+        ? await reservePublicRequest("signup-verification", req, 300, 15)
+        : await reservePublicRequest("signup", req, 50, 5);
+      if (!allowed) return rateLimitResponse();
+      const account = await registerFirebaseAccount(input.data.username, input.data.email, input.data.password, checkVerification);
       return Response.json(account, { status: "verificationRequired" in account ? 202 : 201 });
     }
 

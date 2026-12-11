@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { profileSchema } from "@/lib/validation/profile";
+import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
+import { normalizeProfilePhone, profileSchema } from "@/lib/validation/profile";
 
 export type ProfileFormValues = {
   name: string;
@@ -26,10 +27,17 @@ const genders = [
   { value: "NON_BINARY", label: "Non-binary" },
 ];
 
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+const phoneCountries = getCountries()
+  .map((code) => ({ code, name: regionNames.of(code) ?? code, callingCode: getCountryCallingCode(code) }))
+  .sort((a, b) => a.name.localeCompare(b.name, "en"));
+
 export default function ProfileForm({ username, initialValues, mode }: ProfileFormProps) {
   const router = useRouter();
   const formId = useId();
-  const [values, setValues] = useState(initialValues);
+  const [savedPhone] = useState(() => parsePhoneNumberFromString(initialValues.phone, { extract: false }));
+  const [values, setValues] = useState(() => ({ ...initialValues, phone: savedPhone?.nationalNumber ?? initialValues.phone }));
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode | "">(savedPhone?.country ?? "");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -47,7 +55,12 @@ export default function ProfileForm({ username, initialValues, mode }: ProfileFo
     setSuccess(false);
     setSessionExpired(false);
 
-    const result = profileSchema.safeParse(values);
+    const phone = normalizeProfilePhone(values.phone, phoneCountry || undefined);
+    if (phone === null) {
+      setError(phoneCountry ? "Enter a valid phone number for the selected country." : "Choose a country code or enter a full international phone number.");
+      return;
+    }
+    const result = profileSchema.safeParse({ ...values, phone });
     if (!result.success) {
       setError(result.error.issues[0]?.message ?? "Check your profile details.");
       return;
@@ -165,17 +178,35 @@ export default function ProfileForm({ username, initialValues, mode }: ProfileFo
           <label htmlFor={`${formId}-phone`} className="mb-2 block text-sm font-medium text-slate-700">
             Phone number
           </label>
-          <input
-            id={`${formId}-phone`}
-            name="phone"
-            type="tel"
-            maxLength={20}
-            value={values.phone}
-            onChange={(event) => updateField("phone", event.target.value)}
-            autoComplete="tel"
-            placeholder="+91 98765 43210"
-            className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-          />
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <select
+              aria-label="Phone country code"
+              autoComplete="tel-country-code"
+              value={phoneCountry}
+              onChange={(event) => {
+                setPhoneCountry(event.target.value as CountryCode | "");
+                setError("");
+                setSuccess(false);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+            >
+              <option value="">Select country code</option>
+              {phoneCountries.map(({ code, name, callingCode }) => (
+                <option key={code} value={code}>{name} (+{callingCode})</option>
+              ))}
+            </select>
+            <input
+              id={`${formId}-phone`}
+              name="phone"
+              type="tel"
+              maxLength={40}
+              value={values.phone}
+              onChange={(event) => updateField("phone", event.target.value)}
+              autoComplete="tel"
+              placeholder={phoneCountry ? "Phone number" : "+ country code and number"}
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
         </div>
 
         {error && (

@@ -1,5 +1,7 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { signOut } from "next-auth/react";
@@ -41,7 +43,7 @@ export default function EmailSigninSettings({ email, configured }: { email: stri
         {!configured ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Email sign-in is being set up. You can continue signing in with your username.</p>
           : <form onSubmit={submit} className="space-y-4">
             <div><label htmlFor="connect-email" className="block text-sm font-medium">Email</label><input id="connect-email" type="email" autoComplete="email" autoCapitalize="none" value={address} onChange={(event) => setAddress(event.target.value)} required maxLength={254} disabled={pending} className={recoveryInputClass} /></div>
-            <div><label htmlFor="connect-password" className="block text-sm font-medium">Current password</label><input id="connect-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={pending} className={recoveryInputClass} /></div>
+            <div><label htmlFor="connect-password" className="block text-sm font-medium">Current password</label><PasswordInput id="connect-password" fieldLabel="current password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={pending} className={recoveryInputClass} /></div>
             <p className="text-xs text-slate-500">After verifying the email, return here and select Connect email again. Connecting signs out existing sessions.</p>
             <button disabled={pending || !address.trim() || !password} aria-busy={pending} className="rounded-lg bg-slate-950 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Connecting…" : "Connect email"}</button>
           </form>}

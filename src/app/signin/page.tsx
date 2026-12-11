@@ -1,5 +1,7 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -128,10 +130,9 @@ export default function SigninPage() {
             Password
           </label>
 
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"

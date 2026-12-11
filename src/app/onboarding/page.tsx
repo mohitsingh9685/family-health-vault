@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signOut } from "@/auth";
 
 export default function OnboardingPage() {
   return (
@@ -6,9 +7,19 @@ export default function OnboardingPage() {
       <div className="mx-auto max-w-5xl">
         {/* [Onboarding → Family Selection] */}
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">
-            Family setup
-          </p>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">
+              Family setup
+            </p>
+            <form action={async () => {
+              "use server";
+              await signOut({ redirectTo: "/signin" });
+            }}>
+              <button type="submit" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+                Log out
+              </button>
+            </form>
+          </div>
 
           <h1 className="mt-3 text-4xl font-bold tracking-tight">
             Set up your Family Health Vault
