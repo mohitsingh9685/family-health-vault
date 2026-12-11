@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   try {
     // [Client → Family API]
     // Request data is untrusted and must be parsed safely.
-    const body = await request.json();
+    const body = await readJson(request);
 
     // [Family API → Validation]
     // Zod validates and normalizes the family name.
@@ -62,9 +63,11 @@ export async function POST(request: Request) {
     // Return the newly created family.
     return NextResponse.json(family, { status: 201 });
   } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
     // [Family API → Error Handling]
     // Log the real error server-side without exposing database details.
-    console.error("Failed to create family:", error);
+    logServerError("Failed to create family:", error);
 
     return NextResponse.json(
       { error: "Failed to create family" },

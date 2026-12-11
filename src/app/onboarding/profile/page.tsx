@@ -1,150 +1,38 @@
-"use client";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import ProfileForm from "@/components/profile/profile-form";
+import { prisma } from "@/lib/prisma";
 
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+export default async function ProfileSetupPage() {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/signin");
 
-export default function ProfileSetupPage() {
-  const router = useRouter();
-
-  const [name, setName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState("");
-  const [phone, setPhone] = useState("");
-
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    setError("");
-    setLoading(true);
-
-    try {
-      // ----------------------------------------------------------
-      // Frontend -> /api/profile -> PostgreSQL
-      // The API performs the real authentication and validation.
-      // ----------------------------------------------------------
-      const response = await fetch("/api/profile", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          dateOfBirth,
-          gender,
-          phone,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.error || "Unable to save profile");
-        return;
-      }
-
-      // After profile setup, continue to family management.
-      router.push("/family");
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const profile = await prisma.profile.findUnique({
+    where: { userId: session.user.id },
+    select: { name: true, dateOfBirth: true, gender: true, phone: true },
+  });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-lg rounded-2xl border bg-white p-8 shadow-sm">
+    <section className="flex min-h-[calc(100vh-73px)] items-center justify-center bg-slate-50 px-4 py-10">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="mb-8">
-          <p className="text-sm font-semibold text-teal-700">
-            PROFILE SETUP
-          </p>
-
-          <h1 className="mt-2 text-3xl font-bold text-slate-950">
-            Tell us about yourself
-          </h1>
-
+          <p className="text-sm font-semibold text-teal-700">PROFILE SETUP</p>
+          <h1 className="mt-2 text-3xl font-bold text-slate-950">Tell us about yourself</h1>
           <p className="mt-2 text-sm text-slate-500">
-            This information helps us personalise your family health
-            vault.
+            This information helps us personalise your family health vault.
           </p>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Full name is the only required profile field for now. */}
-          <div>
-            <label className="mb-2 block text-sm font-medium">
-              Full name
-            </label>
-
-            <input
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Mohit Singh"
-              className="w-full rounded-xl border px-4 py-3 outline-none focus:border-teal-600"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium">
-              Date of birth
-            </label>
-
-            <input
-              type="date"
-              value={dateOfBirth}
-              onChange={(event) =>
-                setDateOfBirth(event.target.value)
-              }
-              className="w-full rounded-xl border px-4 py-3 outline-none focus:border-teal-600"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium">
-              Gender
-            </label>
-
-            <select
-              value={gender}
-              onChange={(event) => setGender(event.target.value)}
-              className="w-full rounded-xl border bg-white px-4 py-3 outline-none focus:border-teal-600"
-            >
-              <option value="">Prefer not to say</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-              <option value="NON_BINARY">Non-binary</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium">
-              Phone number
-            </label>
-
-            <input
-              type="tel"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder="+91..."
-              className="w-full rounded-xl border px-4 py-3 outline-none focus:border-teal-600"
-            />
-          </div>
-
-          {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
-
-          <button type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-50" aria-busy={loading}>{loading ? "Saving..." : "Continue"}</button>
-        </form>
+        <ProfileForm
+          username={session.user.username ?? ""}
+          mode="setup"
+          initialValues={{
+            name: profile?.name ?? "",
+            dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? "",
+            gender: profile?.gender ?? "",
+            phone: profile?.phone ?? "",
+          }}
+        />
       </div>
-    </main>
+    </section>
   );
 }

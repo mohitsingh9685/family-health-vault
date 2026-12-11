@@ -1,7 +1,11 @@
+import { logServerError, RequestError, requestErrorResponse } from "@/lib/http";
+import { after } from "next/server";
+import { processStorageDeletions } from "@/lib/storage-cleanup";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { transaction } from "@/lib/transaction";
+import { processFirebaseIdentityDeletions } from "@/lib/auth/firebase-accounts";
 
 export async function DELETE() {
   // [Auth.js → Account API]
@@ -18,33 +22,11 @@ export async function DELETE() {
   const userId = session.user.id;
 
   try {
-    // [Account API → Prisma]
-    // Check whether the user owns any families.
-    const ownedFamilies = await prisma.familyMember.findMany({
-      where: {
-        userId,
-        role: "OWNER",
-      },
-      select: {
-        familyId: true,
-      },
-    });
-
-    // [Account Deletion → Ownership Protection]
-    // Do not allow deletion while the user owns a family.
-    if (ownedFamilies.length > 0) {
-      return NextResponse.json(
-        {
-          error:
-            "You must transfer ownership or delete your families before deleting your account.",
-        },
-        { status: 409 }
-      );
-    }
-
-    // [Account API → Prisma Transaction]
-    // Delete the user and related authentication/profile data atomically.
-    await prisma.$transaction(async (tx) => {
+    await transaction(async (tx) => {
+      const account = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { firebaseUid: true } });
+      const owned = await tx.familyMember.count({ where: { userId, role: "OWNER" } });
+      if (owned) throw new RequestError("Transfer ownership or delete your families before deleting your account.", 409);
+      if (account.firebaseUid) await tx.firebaseIdentityDeletion.upsert({ where: { firebaseUid: account.firebaseUid }, create: { firebaseUid: account.firebaseUid }, update: {} });
       // [User → FamilyInvitation]
       // Remove invitations created by this user.
       await tx.familyInvitation.deleteMany({
@@ -79,14 +61,19 @@ export async function DELETE() {
       });
     });
 
+    after(() => processStorageDeletions().then(() => undefined));
+    after(() => processFirebaseIdentityDeletions().then(() => undefined));
+
     // [Account API → Client]
     return NextResponse.json({
       message: "Account deleted successfully",
     });
   } catch (error) {
+    const response = requestErrorResponse(error);
+    if (response) return response;
     // [Account API → Error Handling]
     // Never expose internal database details.
-    console.error("Failed to delete account:", error);
+    logServerError("Failed to delete account:", error);
 
     return NextResponse.json(
       { error: "Failed to delete account" },

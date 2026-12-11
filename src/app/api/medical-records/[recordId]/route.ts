@@ -1,3 +1,6 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
+import { after } from "next/server";
+import { processStorageDeletions } from "@/lib/storage-cleanup";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -39,7 +42,9 @@ export async function GET(
 
     return NextResponse.json({ medicalRecord });
   } catch (error) {
-    console.error("Failed to fetch medical record:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to fetch medical record:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch medical record" },
@@ -63,7 +68,7 @@ export async function PATCH(
     }
 
     const { recordId } = await params;
-    const body = await request.json();
+    const body = await readJson(request);
 
     const result = updateMedicalRecordSchema.safeParse(body);
 
@@ -100,7 +105,9 @@ export async function PATCH(
 
     return NextResponse.json({ medicalRecord });
   } catch (error) {
-    console.error("Failed to update medical record:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to update medical record:", error);
 
     return NextResponse.json(
       { error: "Failed to update medical record" },
@@ -145,12 +152,16 @@ export async function DELETE(
       },
     });
 
+    after(() => processStorageDeletions().then(() => undefined));
+
     return NextResponse.json(
       { message: "Medical record deleted successfully" },
       { status: 200 }
     );
   } catch (error) {
-    console.error("Failed to delete medical record:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to delete medical record:", error);
 
     return NextResponse.json(
       { error: "Failed to delete medical record" },

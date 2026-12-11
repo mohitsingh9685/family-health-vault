@@ -1,0 +1,26 @@
+.summary {
+  background-color: #115e59;
+}
+
+.columns,
+.vitals {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 36rem) {
+  .vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 76rem) {
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .vitals {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

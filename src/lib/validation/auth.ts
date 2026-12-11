@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { passwordSchema } from "./password";
+import { usernameSchema } from "./username";
+import { identifierSchema } from "./identity";
 
 export const signupSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(8).max(72),
+  username: usernameSchema,
+  password: passwordSchema(8),
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(1).max(72),
+  username: identifierSchema,
+  password: passwordSchema(1),
 });

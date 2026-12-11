@@ -12,7 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import AppointmentActions from "@/components/appointments/appointment-actions";
 import AppointmentForm from "@/components/appointments/appointment-form";
@@ -34,12 +34,14 @@ type AppointmentItem = {
   doctorName: string | null;
   status: "UPCOMING" | "VISITED";
   timestamp: string;
+  canManage: boolean;
   dateLabel: string;
   timeLabel: string;
   patient: PatientOption;
 };
 
 type AppointmentWorkspaceProps = {
+  currentTime: number;
   familyId: string;
   familyName: string;
   currentUserId: string;
@@ -47,9 +49,16 @@ type AppointmentWorkspaceProps = {
   families: FamilyOption[];
   familyMembers: PatientOption[];
   appointments: AppointmentItem[];
+  selectedPatient: string;
+  selectedStatus: string;
+  sortOrder: "soonest" | "latest";
+  upcomingCount: number;
+  visitedCount: number;
+  pagination: ReactNode;
 };
 
 export default function AppointmentWorkspace({
+  currentTime,
   familyId,
   familyName,
   currentUserId,
@@ -57,33 +66,24 @@ export default function AppointmentWorkspace({
   families,
   familyMembers,
   appointments,
+  selectedPatient,
+  selectedStatus,
+  sortOrder,
+  upcomingCount,
+  visitedCount,
+  pagination,
 }: AppointmentWorkspaceProps) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
-  const [selectedPatient, setSelectedPatient] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [sortOrder, setSortOrder] = useState<"soonest" | "latest">("soonest");
   const [message, setMessage] = useState("");
 
-  const upcomingCount = appointments.filter(
-    (appointment) => appointment.status === "UPCOMING",
-  ).length;
-  const visitedCount = appointments.filter(
-    (appointment) => appointment.status === "VISITED",
-  ).length;
+  const isUpcoming = (appointment: AppointmentItem) => appointment.status === "UPCOMING" && new Date(appointment.timestamp).getTime() >= currentTime;
 
-  const visibleAppointments = appointments
-    .filter(
-      (appointment) =>
-        (selectedPatient === "all" ||
-          appointment.patient.id === selectedPatient) &&
-        (selectedStatus === "all" || appointment.status === selectedStatus),
-    )
-    .sort((left, right) => {
-      const difference =
-        new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime();
-      return sortOrder === "soonest" ? difference : -difference;
-    });
+  function changeFilter(key: "patient" | "status" | "sort", value: string) {
+    const query = new URLSearchParams({ familyId, patient: selectedPatient, status: selectedStatus, sort: sortOrder });
+    query.set(key, value);
+    router.replace(`/appointments?${query}`, { scroll: false });
+  }
 
   function appointmentCreated() {
     setShowForm(false);
@@ -145,7 +145,7 @@ export default function AppointmentWorkspace({
           Family
         </Link>
         <Link
-          href={`/medical-record?familyId=${encodeURIComponent(familyId)}`}
+          href={`/health-records?familyId=${encodeURIComponent(familyId)}`}
           className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
         >
           Records
@@ -220,6 +220,7 @@ export default function AppointmentWorkspace({
               </button>
             </div>
             <AppointmentForm
+              key={familyId}
               familyId={familyId}
               currentUserId={currentUserId}
               currentUserName={currentUserName}
@@ -261,7 +262,7 @@ export default function AppointmentWorkspace({
                 </p>
               </div>
               <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                {visibleAppointments.length} shown
+                {appointments.length} shown
               </span>
             </div>
 
@@ -270,7 +271,7 @@ export default function AppointmentWorkspace({
                 Patient
                 <select
                   value={selectedPatient}
-                  onChange={(event) => setSelectedPatient(event.target.value)}
+                  onChange={(event) => changeFilter("patient", event.target.value)}
                   className="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-slate-800 outline-none focus:border-teal-600"
                 >
                   <option value="all">All family members</option>
@@ -286,10 +287,11 @@ export default function AppointmentWorkspace({
                 Status
                 <select
                   value={selectedStatus}
-                  onChange={(event) => setSelectedStatus(event.target.value)}
+                  onChange={(event) => changeFilter("status", event.target.value)}
                   className="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-slate-800 outline-none focus:border-teal-600"
                 >
                   <option value="all">All statuses</option>
+                  <option value="PAST">Past, not marked visited</option>
                   <option value="UPCOMING">Upcoming</option>
                   <option value="VISITED">Visited</option>
                 </select>
@@ -300,7 +302,7 @@ export default function AppointmentWorkspace({
                 <select
                   value={sortOrder}
                   onChange={(event) =>
-                    setSortOrder(event.target.value as "soonest" | "latest")
+                    changeFilter("sort", event.target.value)
                   }
                   className="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium normal-case tracking-normal text-slate-800 outline-none focus:border-teal-600"
                 >
@@ -311,7 +313,7 @@ export default function AppointmentWorkspace({
             </div>
           </div>
 
-          {visibleAppointments.length === 0 ? (
+          {appointments.length === 0 ? (
             <div className="p-10 text-center">
               <CalendarDays className="mx-auto text-slate-300" size={32} />
               <p className="mt-3 font-medium text-slate-700">
@@ -323,7 +325,7 @@ export default function AppointmentWorkspace({
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {visibleAppointments.map((appointment) => (
+              {appointments.map((appointment) => (
                 <article key={appointment.id} className="p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex min-w-0 gap-4">
@@ -344,7 +346,7 @@ export default function AppointmentWorkspace({
                           >
                             {appointment.status === "VISITED"
                               ? "Visited"
-                              : "Upcoming"}
+                              : isUpcoming(appointment) ? "Upcoming" : "Past, not marked visited"}
                           </span>
                         </div>
                         <p className="mt-1 text-sm text-slate-600">
@@ -371,7 +373,7 @@ export default function AppointmentWorkspace({
                       </div>
                     </div>
 
-                    {appointment.status === "UPCOMING" && (
+                    {appointment.canManage && appointment.status === "UPCOMING" && (
                       <AppointmentActions appointmentId={appointment.id} />
                     )}
                   </div>
@@ -379,6 +381,7 @@ export default function AppointmentWorkspace({
               ))}
             </div>
           )}
+          {pagination}
         </section>
       </div>
     </div>

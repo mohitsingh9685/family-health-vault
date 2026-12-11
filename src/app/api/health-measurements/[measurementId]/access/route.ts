@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -23,7 +24,7 @@ export async function POST(
     }
 
     const { measurementId } = await params;
-    const body = await request.json();
+    const body = await readJson(request);
 
     const result = createHealthMeasurementAccessSchema.safeParse(body);
 
@@ -99,6 +100,7 @@ export async function POST(
         measurementId,
         familyId,
         accessLevel: "VIEWER",
+        ownerId: session.user.id,
       },
     });
 
@@ -107,7 +109,9 @@ export async function POST(
       { status: 201 }
     );
   } catch (error) {
-    console.error("Failed to share health measurement:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to share health measurement:", error);
 
     return NextResponse.json(
       { error: "Failed to share health measurement" },
@@ -168,7 +172,9 @@ export async function GET(
 
     return NextResponse.json({ accesses });
   } catch (error) {
-    console.error(
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError(
       "Failed to fetch health measurement access:",
       error
     );

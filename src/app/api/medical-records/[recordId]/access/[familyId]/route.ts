@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -73,7 +74,9 @@ export async function DELETE(
       message: "Family access revoked successfully",
     });
   } catch (error) {
-    console.error("Failed to revoke medical record access:", error);
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
+    logServerError("Failed to revoke medical record access:", error);
 
     return NextResponse.json(
       { error: "Failed to revoke medical record access" },

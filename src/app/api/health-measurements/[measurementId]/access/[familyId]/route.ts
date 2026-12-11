@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -72,7 +73,9 @@ export async function DELETE(
       message: "Family access revoked successfully",
     });
   } catch (error) {
-    console.error(
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
+    logServerError(
       "Failed to revoke health measurement access:",
       error
     );

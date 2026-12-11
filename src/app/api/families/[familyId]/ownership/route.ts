@@ -1,7 +1,8 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { transaction } from "@/lib/transaction";
 import {
   AuthorizationError,
   requireFamilyOwner,
@@ -31,13 +32,9 @@ export async function PATCH(
   const { familyId } = await params;
 
   try {
-    // [Authorization → Ownership API]
-    // Only the current OWNER can transfer ownership.
-    await requireFamilyOwner(session.user.id, familyId);
-
     // [Client → Ownership API]
     // The target member ID comes from an untrusted client.
-    const body = await request.json();
+    const body = await readJson(request);
 
     if (
       !body ||
@@ -55,18 +52,8 @@ export async function PATCH(
     // [Prisma → Ownership]
     // Transfer ownership atomically so the family never has
     // two owners or temporarily has no owner.
-    await prisma.$transaction(async (tx) => {
-      const currentOwner = await tx.familyMember.findFirst({
-        where: {
-          userId: session.user.id,
-          familyId,
-          role: "OWNER",
-        },
-      });
-
-      if (!currentOwner) {
-        throw new AuthorizationError("Family owner access required");
-      }
+    await transaction(async (tx) => {
+      const currentOwner = await requireFamilyOwner(session.user.id, familyId, tx);
 
       const targetMember = await tx.familyMember.findFirst({
         where: {
@@ -112,12 +99,20 @@ export async function PATCH(
           role: "OWNER",
         },
       });
+
+      // Codes authorize admission on behalf of the owner who issued them.
+      // A new owner must explicitly issue new codes.
+      await tx.familyInvitation.deleteMany({
+        where: { familyId, acceptedAt: null },
+      });
     });
 
     return NextResponse.json({
       message: "Family ownership transferred successfully",
     });
   } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
     if (error instanceof AuthorizationError) {
       return NextResponse.json(
         { error: "Forbidden" },
@@ -148,7 +143,7 @@ export async function PATCH(
     }
 
     // [Ownership API → Error Handling]
-    console.error("Failed to transfer family ownership:", error);
+    logServerError("Failed to transfer family ownership:", error);
 
     return NextResponse.json(
       { error: "Failed to transfer ownership" },

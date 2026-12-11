@@ -1,3 +1,4 @@
+import { canonicalValue } from "@/lib/measurements";
 import { prisma } from "@/lib/prisma";
 
 export const healthTrendRanges = [7, 30, 90] as const;
@@ -35,6 +36,7 @@ export async function getHealthTrends(
       id: true,
       type: true,
       value: true,
+      unit: true,
       systolic: true,
       diastolic: true,
       measuredAt: true,
@@ -46,10 +48,11 @@ export async function getHealthTrends(
 
   return {
     rangeDays,
+    omittedReadings: measurements.filter((m) => m.type === "BLOOD_PRESSURE" ? m.unit !== "mmHg" : canonicalValue(m) == null).length,
     bloodPressure: measurements
       .filter(
         (measurement) =>
-          measurement.type === "BLOOD_PRESSURE" &&
+          measurement.type === "BLOOD_PRESSURE" && measurement.unit === "mmHg" &&
           measurement.systolic != null &&
           measurement.diastolic != null,
       )
@@ -62,23 +65,23 @@ export async function getHealthTrends(
     weight: measurements
       .filter(
         (measurement) =>
-          measurement.type === "WEIGHT" && measurement.value != null,
+          measurement.type === "WEIGHT" && canonicalValue(measurement) != null,
       )
       .map((measurement) => ({
         id: measurement.id,
         measuredAt: measurement.measuredAt,
-        value: Number(measurement.value),
+        value: canonicalValue(measurement)!,
       })),
     bloodSugar: measurements
       .filter(
         (measurement) =>
           measurement.type === "BLOOD_SUGAR" &&
-          measurement.value != null,
+          canonicalValue(measurement) != null,
       )
       .map((measurement) => ({
         id: measurement.id,
         measuredAt: measurement.measuredAt,
-        value: Number(measurement.value),
+        value: canonicalValue(measurement)!,
       })),
   };
 }

@@ -1,7 +1,8 @@
+import { trendPath } from "@/lib/trend-path";
 import Link from "next/link";
 import { Activity, Droplets, HeartPulse, Scale } from "lucide-react";
 
-import Sidebar from "@/components/dashboard/sidebar";
+import AppNavigation from "@/components/layout/app-navigation";
 import type {
   HealthTrendRange,
   HealthTrends,
@@ -36,32 +37,6 @@ const shortDateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "short",
 });
-
-function chartPath(
-  points: ChartPoint[],
-  minimum: number,
-  maximum: number,
-  width = 720,
-  height = 190,
-) {
-  if (points.length === 0) return "";
-
-  const spread = Math.max(maximum - minimum, 1);
-
-  if (points.length === 1) {
-    const y = 14 + ((maximum - points[0].value) / spread) * (height - 28);
-    return `M 16 ${y.toFixed(1)} L ${width - 16} ${y.toFixed(1)}`;
-  }
-
-  return points
-    .map((point, index) => {
-      const x = 16 + (index / (points.length - 1)) * (width - 32);
-      const y = 14 + ((maximum - point.value) / spread) * (height - 28);
-
-      return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(" ");
-}
 
 function TrendChart({
   series,
@@ -121,7 +96,7 @@ function TrendChart({
         {series.map((item) => (
           <path
             key={item.label}
-            d={chartPath(item.points, minimum, maximum)}
+            d={trendPath(item.points, minimum, maximum, 720, 190, allPoints[0].measuredAt.getTime(), allPoints.at(-1)!.measuredAt.getTime())}
             fill="none"
             stroke={item.color}
             strokeWidth="3"
@@ -215,7 +190,7 @@ export default function DetailedHealthTrends({
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-950">
-      <Sidebar
+      <AppNavigation
         familyId={familyId}
         familyName={familyName}
         familyRole={familyRole}
@@ -237,7 +212,7 @@ export default function DetailedHealthTrends({
               </p>
             </div>
             <Link
-              href="/medical-record"
+              href={`/health-records?familyId=${familyId}`}
               className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               + Add health data
@@ -262,7 +237,7 @@ export default function DetailedHealthTrends({
             Family
           </Link>
           <Link
-            href="/medical-record"
+            href={`/health-records?familyId=${familyId}`}
             className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
           >
             Records
@@ -280,7 +255,7 @@ export default function DetailedHealthTrends({
             Trends
           </Link>
           <Link
-            href="/settings"
+            href={`/settings?familyId=${familyId}`}
             className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
           >
             Settings
@@ -320,7 +295,9 @@ export default function DetailedHealthTrends({
             </div>
           </section>
 
-          <section className="mt-5 grid gap-4 md:grid-cols-3">
+          {trends.omittedReadings > 0 && <p className="mt-4 text-sm text-amber-800">{trends.omittedReadings} readings are excluded from charts because their units or values need review.</p>}
+
+      <section className="mt-5 grid gap-4 md:grid-cols-3">
             <SummaryCard
               title="Blood pressure"
               value={
@@ -335,7 +312,7 @@ export default function DetailedHealthTrends({
             />
             <SummaryCard
               title="Weight"
-              value={latestWeight ? String(latestWeight.value) : "--"}
+              value={latestWeight ? latestWeight.value.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "--"}
               unit="kg"
               count={trends.weight.length}
               icon={Scale}
@@ -343,7 +320,7 @@ export default function DetailedHealthTrends({
             />
             <SummaryCard
               title="Blood sugar"
-              value={latestBloodSugar ? String(latestBloodSugar.value) : "--"}
+              value={latestBloodSugar ? latestBloodSugar.value.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "--"}
               unit="mg/dL"
               count={trends.bloodSugar.length}
               icon={Droplets}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 
 type AccountSettingsProps = {
-  email: string;
+  username: string;
   memberSince: string;
   ownedFamilies: Array<{
     id: string;
@@ -14,7 +14,7 @@ type AccountSettingsProps = {
 };
 
 export default function AccountSettings({
-  email,
+  username,
   memberSince,
   ownedFamilies,
 }: AccountSettingsProps) {
@@ -64,9 +64,9 @@ export default function AccountSettings({
 
         <dl className="mt-6 divide-y divide-slate-200 rounded-xl border border-slate-200">
           <div className="grid gap-1 px-5 py-4 sm:grid-cols-3">
-            <dt className="text-sm font-medium text-slate-500">Email</dt>
+            <dt className="text-sm font-medium text-slate-500">Username</dt>
             <dd className="break-all text-sm text-slate-900 sm:col-span-2">
-              {email}
+              {username}
             </dd>
           </div>
           <div className="grid gap-1 px-5 py-4 sm:grid-cols-3">

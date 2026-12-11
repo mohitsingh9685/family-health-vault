@@ -1,53 +1,18 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { createMedicalRecordSchema } from "@/lib/validation/medical-record";
 
-export async function POST(request: Request) {
-  try {
-    const session = await auth();
+export async function POST() {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    const body = await request.json();
-    const result = createMedicalRecordSchema.safeParse(body);
-
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          error: "Invalid request data",
-          details: result.error.flatten(),
-        },
-        { status: 400 }
-      );
-    }
-
-    const medicalRecord = await prisma.medicalRecord.create({
-      data: {
-        userId: session.user.id,
-        title: result.data.title,
-        type: result.data.type,
-        description: result.data.description,
-      },
-    });
-
-    return NextResponse.json(
-      { medicalRecord },
-      { status: 201 }
-    );
-  } catch (error) {
-    console.error("Failed to create medical record:", error);
-
-    return NextResponse.json(
-      { error: "Failed to create medical record" },
-      { status: 500 }
-    );
-  }
+  // Reports must use the upload flow so a successful creation has a real file.
+  // Preserve older metadata-only rows, but do not create more unusable drafts.
+  return NextResponse.json(
+    { error: "Upload a report file using /api/medical-records/upload to create a medical record." },
+    { status: 400 },
+  );
 }
 
 export async function GET() {
@@ -72,7 +37,9 @@ export async function GET() {
 
     return NextResponse.json({ medicalRecords });
   } catch (error) {
-    console.error("Failed to fetch medical records:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to fetch medical records:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch medical records" },

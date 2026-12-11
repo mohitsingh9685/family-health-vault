@@ -9,7 +9,7 @@ export function SiteHeader() {
   if (
     pathname === "/home" ||
     pathname === "/health-trends" ||
-    pathname === "/medical-record" ||
+    pathname === "/health-records" ||
     pathname === "/appointments" ||
     pathname === "/settings" ||
     pathname.startsWith("/family/")
@@ -19,16 +19,18 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-
-        {/* [Navbar → Application Identity] */}
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
         <Link
           href="/"
           className="text-lg font-bold tracking-tight text-slate-950"
         >
           Family Health Vault
         </Link>
-
+        {(pathname === "/" || pathname === "/signup") && (
+          <Link href="/signin" className="shrink-0 text-sm font-semibold text-teal-700 hover:text-teal-800">
+            Sign in
+          </Link>
+        )}
       </div>
     </header>
   );

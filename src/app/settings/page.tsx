@@ -3,10 +3,13 @@ import { redirect } from "next/navigation";
 import { FileLock2, UsersRound } from "lucide-react";
 
 import { auth } from "@/auth";
-import Sidebar from "@/components/dashboard/sidebar";
+import AppNavigation from "@/components/layout/app-navigation";
 import AccountSettings from "@/components/settings/account-settings";
 import ProfileSettingsForm from "@/components/settings/profile-settings-form";
 import SecuritySettingsForm from "@/components/settings/security-settings-form";
+import RecoveryEmailSettings from "@/components/settings/recovery-email-settings";
+import EmailSigninSettings from "@/components/settings/email-signin-settings";
+import { firebaseConfigured, firebaseEnabled } from "@/lib/auth/firebase";
 import SettingsNavigation, {
   type SettingsSection,
 } from "@/components/settings/settings-navigation";
@@ -67,7 +70,8 @@ export default async function SettingsPage({
       id: session.user.id,
     },
     select: {
-      email: true,
+      username: true,
+      accountEmail: true,
       createdAt: true,
       profile: {
         select: {
@@ -122,7 +126,7 @@ export default async function SettingsPage({
   return (
     <div className="flex min-h-screen bg-slate-50">
       {selectedMembership && (
-        <Sidebar
+        <AppNavigation
           familyId={selectedMembership.family.id}
           familyName={selectedMembership.family.name}
           familyRole={selectedMembership.role}
@@ -165,7 +169,7 @@ export default async function SettingsPage({
 
             {activeSection === "profile" && (
               <ProfileSettingsForm
-                email={user.email}
+                username={user.username}
                 initialValues={{
                   name: user.profile?.name ?? "",
                   dateOfBirth:
@@ -179,7 +183,10 @@ export default async function SettingsPage({
             )}
 
             {activeSection === "security" && (
-              <SecuritySettingsForm />
+              <div className="space-y-8">
+                <SecuritySettingsForm />
+                {firebaseEnabled() || user.accountEmail ? <EmailSigninSettings email={user.accountEmail} configured={firebaseConfigured()} /> : <RecoveryEmailSettings />}
+              </div>
             )}
 
             {activeSection === "privacy" && (
@@ -263,10 +270,12 @@ export default async function SettingsPage({
                         access. You remain the owner of your data.
                       </p>
                       <Link
-                        href="/medical-record"
+                        href={selectedMembership
+                          ? `/health-records?familyId=${encodeURIComponent(selectedMembership.family.id)}`
+                          : "/health-records"}
                         className="mt-3 inline-flex text-sm font-semibold text-teal-700 hover:text-teal-800"
                       >
-                        Review medical records →
+                        Review health records →
                       </Link>
                     </div>
                   </div>
@@ -276,7 +285,7 @@ export default async function SettingsPage({
 
             {activeSection === "account" && (
               <AccountSettings
-                email={user.email}
+                username={user.username}
                 memberSince={new Intl.DateTimeFormat("en-IN", {
                   dateStyle: "long",
                 }).format(user.createdAt)}

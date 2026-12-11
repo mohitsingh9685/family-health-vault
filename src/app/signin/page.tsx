@@ -1,14 +1,17 @@
 "use client";
 
+import { PasswordInput } from "@/components/auth/password-input";
+
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { identifierSchema } from "@/lib/validation/identity";
 
 export default function SigninPage() {
   const router = useRouter();
 
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -17,6 +20,11 @@ export default function SigninPage() {
     event.preventDefault();
 
     setError("");
+    const parsedUsername = identifierSchema.safeParse(username);
+    if (!parsedUsername.success) {
+      setError("Enter a valid username or email.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -24,13 +32,21 @@ export default function SigninPage() {
       // Authentication is handled by the Credentials provider
       // configured in src/auth.ts.
       const result = await signIn("credentials", {
-        email: email.trim(),
+        username: parsedUsername.data,
         password,
         redirect: false,
       });
 
       if (!result || result.error) {
-        setError("Invalid email or password.");
+        setError(
+          result?.error === "CredentialsSignin" && result.code === "rate_limited"
+            ? "Too many sign-in attempts. Please wait up to 15 minutes and try again."
+            : result?.code === "provider_unavailable"
+              ? "Email sign-in is temporarily unavailable. Please try again later."
+            : result?.error === "CredentialsSignin"
+              ? "Invalid username, email, or password."
+              : "Unable to sign in right now. Please try again.",
+        );
         return;
       }
 
@@ -85,19 +101,23 @@ export default function SigninPage() {
           className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <label
-            htmlFor="email"
+            htmlFor="username"
             className="block text-sm font-medium text-slate-900"
           >
-            Email
+            Username or email
           </label>
 
           <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            placeholder="you@example.com"
+            id="username"
+            name="username"
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Enter your username or email"
+            maxLength={254}
             required
             disabled={isSubmitting}
             className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-950 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
@@ -110,9 +130,9 @@ export default function SigninPage() {
             Password
           </label>
 
-          <input
+          <PasswordInput
             id="password"
-            type="password"
+            name="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
@@ -121,6 +141,10 @@ export default function SigninPage() {
             disabled={isSubmitting}
             className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-950 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
           />
+
+          <p className="mt-3 text-right text-sm">
+            <Link href="/forgot-password" className="font-semibold text-teal-700 hover:text-teal-800">Forgot password?</Link>
+          </p>
 
           {error && (
             <p
@@ -132,7 +156,7 @@ export default function SigninPage() {
           )}
 
           <button type="submit"
-          disabled={isSubmitting || !email.trim() || !password}
+          disabled={isSubmitting || !username.trim() || !password}
           className="mt-6 w-full rounded-lg bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50" aria-busy={isSubmitting}>{isSubmitting ? "Signing in..." : "Sign in"}</button>
 
           <p className="mt-5 text-center text-sm text-slate-600">

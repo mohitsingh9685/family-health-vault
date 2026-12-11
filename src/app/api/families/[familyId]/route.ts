@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -41,7 +42,10 @@ export async function GET(
     // Fetch the family and its members in one query.
     // Only safe User fields are returned.
     const family = await prisma.family.findUnique({
-      where: { id: familyId },
+      where: {
+        id: familyId,
+        members: { some: { userId: session.user.id } },
+      },
       select: {
         id: true,
         name: true,
@@ -55,7 +59,7 @@ export async function GET(
             user: {
               select: {
                 id: true,
-                email: true,
+                username: true,
               },
             },
           },
@@ -78,6 +82,8 @@ export async function GET(
     // [Family API → Client]
     return NextResponse.json(family);
   } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
     // [Authorization → Family API]
     // Convert authorization failures into a safe 403 response.
     if (error instanceof AuthorizationError) {
@@ -89,7 +95,7 @@ export async function GET(
 
     // [API → Error Handling]
     // Keep internal database errors on the server.
-    console.error("Failed to access family:", error);
+    logServerError("Failed to access family:", error);
 
     return NextResponse.json(
       { error: "Internal server error" },
@@ -122,7 +128,7 @@ export async function PATCH(
 
     // [Client → Family API]
     // Request data is untrusted and must be validated.
-    const body = await request.json();
+    const body = await readJson(request);
 
     // [Family API → Validation]
     // Reuse the existing family-name validation schema.
@@ -144,6 +150,7 @@ export async function PATCH(
     const family = await prisma.family.update({
       where: {
         id: familyId,
+        members: { some: { userId: session.user.id, role: "OWNER" } },
       },
       data: {
         name: result.data.name,
@@ -158,6 +165,8 @@ export async function PATCH(
     // [Family API → Client]
     return NextResponse.json(family);
   } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
     // [Authorization → Family API]
     // Convert authorization failures into a safe 403 response.
     if (error instanceof AuthorizationError) {
@@ -169,7 +178,7 @@ export async function PATCH(
 
     // [API → Error Handling]
     // Keep internal database errors on the server.
-    console.error("Failed to update family:", error);
+    logServerError("Failed to update family:", error);
 
     return NextResponse.json(
       { error: "Failed to update family" },
@@ -205,6 +214,7 @@ export async function DELETE(
     await prisma.family.delete({
       where: {
         id: familyId,
+        members: { some: { userId: session.user.id, role: "OWNER" } },
       },
     });
 
@@ -212,6 +222,8 @@ export async function DELETE(
       message: "Family deleted successfully",
     });
   } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
     if (error instanceof AuthorizationError) {
       return NextResponse.json(
         { error: "Forbidden" },
@@ -219,7 +231,7 @@ export async function DELETE(
       );
     }
 
-    console.error("Failed to delete family:", error);
+    logServerError("Failed to delete family:", error);
 
     return NextResponse.json(
       { error: "Failed to delete family" },

@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await readJson(request);
 
 const { familyId, ...measurementBody } = body;
 
@@ -28,7 +29,7 @@ const result = createHealthMeasurementSchema.safeParse(measurementBody);
     if (!result.success) {
       return NextResponse.json(
         {
-          error: "Invalid request data",
+          error: result.error.issues[0]?.message ?? "Invalid request data",
           details: result.error.flatten(),
         },
         { status: 400 }
@@ -39,6 +40,8 @@ const result = createHealthMeasurementSchema.safeParse(measurementBody);
     try {
   await requireFamilyMember(session.user.id, familyId);
 } catch (error) {
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
   if (error instanceof AuthorizationError) {
     return NextResponse.json(
       { error: "Forbidden" },
@@ -67,7 +70,7 @@ const measurement = await prisma.healthMeasurement.create({
     // Allow the selected family to view this measurement.
     accesses: {
       create: {
-        familyId,
+        familyId: String(familyId),
         accessLevel: "VIEWER",
       },
     },
@@ -78,7 +81,9 @@ const measurement = await prisma.healthMeasurement.create({
       { status: 201 }
     );
   } catch (error) {
-    console.error("Failed to create health measurement:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to create health measurement:", error);
 
     return NextResponse.json(
       { error: "Failed to create health measurement" },
@@ -109,7 +114,9 @@ export async function GET() {
 
     return NextResponse.json({ measurements });
   } catch (error) {
-    console.error("Failed to fetch health measurements:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to fetch health measurements:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch health measurements" },

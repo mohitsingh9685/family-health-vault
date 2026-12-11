@@ -1,3 +1,4 @@
+import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -43,7 +44,9 @@ export async function GET(
 
     return NextResponse.json({ measurement });
   } catch (error) {
-    console.error("Failed to fetch health measurement:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to fetch health measurement:", error);
 
     return NextResponse.json(
       { error: "Failed to fetch health measurement" },
@@ -67,7 +70,7 @@ export async function PATCH(
     }
 
     const { measurementId } = await params;
-    const body = await request.json();
+    const body = await readJson(request);
 
     const result = updateHealthMeasurementSchema.safeParse(body);
 
@@ -139,13 +142,17 @@ export async function PATCH(
     const measurement = await prisma.healthMeasurement.update({
       where: {
         id: measurementId,
+        userId: session.user.id,
+        updatedAt: existingMeasurement.updatedAt,
       },
-      data: result.data,
+      data: mergedState.data,
     });
 
     return NextResponse.json({ measurement });
   } catch (error) {
-    console.error("Failed to update health measurement:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to update health measurement:", error);
 
     return NextResponse.json(
       { error: "Failed to update health measurement" },
@@ -195,7 +202,9 @@ export async function DELETE(
       message: "Health measurement deleted successfully",
     });
   } catch (error) {
-    console.error("Failed to delete health measurement:", error);
+    const invalidRequest = requestErrorResponse(error);
+    if (invalidRequest) return invalidRequest;
+    logServerError("Failed to delete health measurement:", error);
 
     return NextResponse.json(
       { error: "Failed to delete health measurement" },

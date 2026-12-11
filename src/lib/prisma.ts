@@ -3,10 +3,16 @@ import { PrismaClient } from "@/generated/prisma/client";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 
-// Connect Prisma to PostgreSQL
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
-});
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-// Create the Prisma client
-export const prisma = new PrismaClient({ adapter });
+// Reuse connections during development reloads. Keep each server instance's
+// pool bounded; production DATABASE_URL should use Neon's pooled endpoint.
+export const prisma = globalForPrisma.prisma ?? new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL!,
+    max: 5,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  }),
+});
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;

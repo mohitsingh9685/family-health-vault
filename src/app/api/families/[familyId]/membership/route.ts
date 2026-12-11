@@ -1,3 +1,4 @@
+import { logServerError, requestErrorResponse } from "@/lib/http";
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
@@ -79,6 +80,7 @@ export async function DELETE(
       prisma.familyMember.delete({
         where: {
           id: membership.id,
+          role: "MEMBER",
         },
       }),
     ]);
@@ -87,6 +89,8 @@ export async function DELETE(
       message: "You have left the family successfully",
     });
   } catch (error) {
+    const knownError = requestErrorResponse(error);
+    if (knownError) return knownError;
     // [Authorization → Leave Family API]
     // Convert authorization failures into a safe response.
     if (error instanceof AuthorizationError) {
@@ -98,7 +102,7 @@ export async function DELETE(
 
     // [API → Error Handling]
     // Keep internal database errors on the server.
-    console.error("Failed to leave family:", error);
+    logServerError("Failed to leave family:", error);
 
     return NextResponse.json(
       { error: "Failed to leave family" },

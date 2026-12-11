@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type AppointmentActionsProps = {
@@ -9,6 +10,7 @@ type AppointmentActionsProps = {
 export default function AppointmentActions({
   appointmentId,
 }: AppointmentActionsProps) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   async function markVisited() {
@@ -28,7 +30,8 @@ export default function AppointmentActions({
 
       // Refresh the Server Component so the appointment
       // disappears from the upcoming list.
-      window.location.reload();
+      router.refresh();
+      setIsLoading(false);
     } catch (error) {
       console.error(error);
       alert("Failed to mark appointment as visited.");
@@ -59,7 +62,8 @@ export default function AppointmentActions({
         throw new Error("Failed to delete appointment");
       }
 
-      window.location.reload();
+      router.refresh();
+      setIsLoading(false);
     } catch (error) {
       console.error(error);
       alert("Failed to delete appointment.");
