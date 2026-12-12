@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Bundle Firebase’s JWKS dependency so Vercel does not require ESM from CommonJS.
+  transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],
   turbopack: {
     root: process.cwd(),
   },
