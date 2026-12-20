@@ -1,0 +1,26 @@
+.bill { color:#153838; font-size:15px; line-height:1.55; overflow-wrap:anywhere }
+.bill .bill-line,.bill .bill-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.bill .bill-actions { justify-content:flex-start; margin-top:18px }
+.bill .bill-card,.bill dialog { margin:20px 0; border:1px solid #dce7e6; border-radius:18px; background:white; padding:clamp(18px,3vw,32px) }
+.bill .bill-plan { background:#073b39; color:white }
+.bill h2 { margin:0; font-size:24px; font-weight:650; letter-spacing:-.03em; color:inherit }
+.bill p { margin:10px 0; font-size:14px }
+.bill small { display:block; margin:4px 0; font-size:13px; color:#557270 }
+.bill .bill-plan small,.bill .bill-plan p { color:#c7f0e8 }
+.bill a { color:#006c63; font-weight:600 }
+.bill a:hover { text-decoration:underline }
+.bill button { cursor:pointer; background:#087970; color:white; border-radius:10px; font-size:14px; font-weight:600; padding:11px 16px; border:0 }
+.bill .bill-plan > div > button { background:#90f1d9; color:#073b39 }
+.bill button.secondary,.bill .bill-plan button.secondary { background:transparent; color:inherit; border:1px solid #84a9a6 }
+.bill button:hover { opacity:.84 }
+.bill dialog { margin:auto; width:min(92vw,450px); color:#163536 }
+.bill dialog::backdrop { background:#041d2599 }
+.bill .bill-payment { padding:17px 0; border-top:1px solid #e2ebea }
+.bill .bill-failed,.bill [role=alert] { color:#b4351b }
+.bill .receipt { max-width:740px; margin:26px auto }
+.bill hr { margin:26px 0; border:0; border-top:1px solid #c7d9d6 }
+@media print {
+  body:has(.receipt) *:not(:has(.receipt),.receipt,.receipt *) { display:none!important }
+  .bill .receipt { color:black; border:none }
+}
+.bill .bill-plan a { color:#90f1d9 }

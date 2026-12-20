@@ -1,3 +1,4 @@
+import { checkSeat } from "@/lib/plans";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -30,6 +31,7 @@ export async function POST(
     // either revokes this invitation or causes this transaction to retry.
     const invitation = await transaction(async (tx) => {
       await requireFamilyOwner(session.user.id, familyId, tx);
+      await checkSeat(tx, familyId);
       return tx.familyInvitation.create({
         data: { familyId, invitedByUserId: session.user.id, tokenHash, expiresAt },
         select: { id: true, expiresAt: true, createdAt: true },

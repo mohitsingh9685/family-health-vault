@@ -199,3 +199,15 @@ test("Firebase mode preserves password reset for verified legacy accounts", asyn
   assert.equal((await new Browser().json("/api/auth/reset-password", { token, newPassword })).status, 200);
   assert.ok(await new Browser().signIn(username, newPassword));
 });
+
+test("platform suspension blocks both Firebase aliases and invalidates active sessions", async () => {
+  const account = await register("firebase_suspended");
+  const where = { id: account.user.id };
+  await prisma.user.update({ where, data: { suspendedAt: new Date(), sessionVersion: { increment: 1 } } });
+  assert.equal((await account.browser.request("/api/health-measurements")).status, 401);
+  assert.equal(await new Browser().signIn(account.username), null);
+  assert.equal(await new Browser().signIn(account.email), null);
+  await prisma.user.update({ where, data: { suspendedAt: null, sessionVersion: { increment: 1 } } });
+  assert.ok(await new Browser().signIn(account.email));
+  assert.equal((await account.browser.request("/api/health-measurements")).status, 401);
+});

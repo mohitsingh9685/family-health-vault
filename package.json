@@ -5,6 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --experimental-next-config-strip-types",
+    "dev:admin": "next dev admin --hostname 127.0.0.1 --port 3001",
+    "dev:admin:demo": "firebase emulators:exec --project demo-fhv-admin --config firebase.test.json --only auth \"node --import tsx scripts/admin-demo.ts\"",
+    "build:admin": "prisma generate && next build admin",
+    "start:admin": "next start admin --port 3001",
+    "typecheck:admin": "tsc -p admin/tsconfig.json --noEmit --incremental false",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
@@ -15,7 +20,7 @@
     "db:studio": "prisma studio",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:integration": "node --import tsx scripts/test-integration.ts",
-    "test:firebase": "node --import tsx scripts/test-integration.ts --firebase",
+    "test:firebase": "node --import tsx scripts/test-integration.ts --firebase && node --import tsx scripts/test-integration.ts --firebase --admin",
     "typecheck": "tsc --noEmit --incremental false",
     "storage:cleanup": "node --import tsx scripts/storage-cleanup.ts"
   },

@@ -1,3 +1,4 @@
+import { usage as familyUsage, mb } from "@/lib/plans";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -60,7 +61,11 @@ export async function POST(request: Request) {
       if (usage._count._all >= limits.recordCount) {
         throw new RequestError("Your report limit has been reached. Delete a report before uploading another.", 409);
       }
-      if ((usage._sum.fileSize ?? 0) + fileSize > limits.storageBytes) {
+      const family = await familyUsage(tx, familyId);
+      if (family.bytes + fileSize > family.plan.storageMB * mb) {
+        throw new RequestError("Family storage limit reached. Free up space or upgrade the plan.", 409);
+      }
+      if (process.env.UPLOAD_STORAGE_LIMIT_MB && (usage._sum.fileSize ?? 0) + fileSize > limits.storageBytes) {
         throw new RequestError("Your report storage limit has been reached. Delete a report before uploading another.", 409);
       }
 

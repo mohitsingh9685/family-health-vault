@@ -7,6 +7,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   if (
+    pathname === "/billing" || pathname === "/subscription" ||
     pathname === "/home" ||
     pathname === "/health-trends" ||
     pathname === "/health-records" ||
