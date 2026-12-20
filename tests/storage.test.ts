@@ -1,35 +1,44 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
+import {
+  createDownloadUrl, createUploadUrl, deleteStoredFile, getObjectMetadata, medicalStorageKey,
+} from "../src/lib/r2";
 
-Object.assign(process.env, { AWS_REGION: "us-east-1", AWS_ACCESS_KEY_ID: "test", AWS_SECRET_ACCESS_KEY: "test", AWS_S3_BUCKET_NAME: "test" });
-const { createUploadUrl, createDownloadUrl, deleteStoredFile, s3Client } = await import("../src/lib/s3");
+Object.assign(process.env, {
+  R2_ACCOUNT_ID: "a".repeat(32), R2_BUCKET_NAME: "private-test",
+  R2_ACCESS_KEY_ID: "test", R2_SECRET_ACCESS_KEY: "test",
+});
+const key = medicalStorageKey("family", "owner", "report");
 
-test("upload signature requires exact length, type and create-only condition", async () => {
-  const url = new URL(await createUploadUrl("medical/test", "application/pdf", 1234));
+test("R2 uploads bind length, type and overwrite protection to the family key", async () => {
+  const url = new URL(await createUploadUrl(key, "application/pdf", 1234));
+  assert.equal(url.hostname, "private-test." + "a".repeat(32) + ".r2.cloudflarestorage.com");
+  assert.equal(url.pathname, "/medical/family/owner/r2/report");
   const signed = url.searchParams.get("X-Amz-SignedHeaders")!.split(";");
   for (const header of ["content-length", "content-type", "if-none-match"]) assert.ok(signed.includes(header));
   assert.equal(url.searchParams.get("X-Amz-Expires"), "300");
-  assert.equal(url.searchParams.has("x-amz-checksum-crc32"), false);
 });
 
-test("medical-file downloads require a non-cacheable S3 response", async () => {
-  const url = new URL(await createDownloadUrl("medical/test"));
+test("medical-file downloads require a non-cacheable response", async () => {
+  const url = new URL(await createDownloadUrl(key));
   assert.equal(url.searchParams.get("response-cache-control"), "private, no-store, max-age=0");
   assert.equal(url.searchParams.get("X-Amz-Expires"), "300");
 });
 
-test("storage deletion purges versions and markers only for the exact key", async () => {
-  const deletions: unknown[] = [];
-  const send = mock.method(s3Client, "send", async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
-    if (command.constructor.name === "ListObjectVersionsCommand") return {
-      Versions: [{ Key: "medical/test", VersionId: "version-1" }, { Key: "medical/test-other", VersionId: "keep" }],
-      DeleteMarkers: [{ Key: "medical/test", VersionId: "marker-1" }],
-    };
-    deletions.push(command.input);
-    return {};
+test("only a missing object produces null metadata", async t => {
+  const statuses = [404, 403];
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: statuses.shift() }));
+  assert.equal(await getObjectMetadata(key), null);
+  await assert.rejects(getObjectMetadata(key), /403/);
+});
+
+test("deletion targets only R2 keys and reports errors to the retry queue", async t => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    calls.push(options.method + " " + new URL(url).pathname);
+    return new Response(null, { status: 503 });
   });
-  try {
-    await deleteStoredFile("medical/test");
-    assert.deepEqual(deletions, [{ Bucket: "test", Key: "medical/test", VersionId: "version-1" }, { Bucket: "test", Key: "medical/test", VersionId: "marker-1" }]);
-  } finally { send.mock.restore(); }
+  await assert.rejects(deleteStoredFile("medical/family/owner/report"), /migration/);
+  await assert.rejects(deleteStoredFile(key), /503/);
+  assert.deepEqual(calls, ["DELETE /" + key]);
 });

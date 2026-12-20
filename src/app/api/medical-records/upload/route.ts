@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { AuthorizationError, requireFamilyMember } from "@/lib/auth/authorization";
 import { rateLimitKey, reserveAttempt } from "@/lib/auth/rate-limit";
 import { logServerError, readJson, RequestError, requestErrorResponse } from "@/lib/http";
-import { createUploadUrl } from "@/lib/s3";
+import { createUploadUrl, medicalStorageKey, StorageConfigurationError } from "@/lib/r2";
 import { transaction } from "@/lib/transaction";
 import { getUploadLimits } from "@/lib/upload-limits";
 import { createMedicalRecordSchema } from "@/lib/validation/medical-record";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     }
 
     const medicalRecordId = crypto.randomUUID();
-    const storageKey = `medical/${familyId}/${userId}/${medicalRecordId}`;
+    const storageKey = medicalStorageKey(familyId, userId, medicalRecordId);
     // Presigning is local and happens before persistence, so a signing failure
     // cannot leave a reserved record. The URL is returned only after commit.
     const uploadUrl = await createUploadUrl(storageKey, contentType, fileSize);
@@ -86,6 +86,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ medicalRecordId: medicalRecord.id, uploadUrl }, { status: 201 });
   } catch (error) {
+    if (error instanceof StorageConfigurationError) {
+      return NextResponse.json({ error: "File storage setup is incomplete. Please contact the administrator." }, { status: 503 });
+    }
     if (error instanceof AuthorizationError) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

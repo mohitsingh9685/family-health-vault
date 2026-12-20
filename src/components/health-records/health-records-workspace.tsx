@@ -166,6 +166,8 @@ export default function HealthRecordsWorkspace({
           "If-None-Match": "*",
         },
         body: file,
+      }).catch(() => {
+        throw new Error("Could not reach file storage. Check your connection or ask the administrator to check the bucket CORS policy.");
       });
 
       if (!uploadResponse.ok) {
