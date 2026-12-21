@@ -1,0 +1,71 @@
+name: fhv-staging
+
+x-staging-app: &staging-app
+  image: fhv-staging-app
+  env_file: .env.staging
+  environment:
+    DATABASE_URL: postgresql://staging:${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}@staging-db:5432/fhv_staging
+    FHV_ENVIRONMENT: staging
+    BILLING_MODE: simulated
+
+services:
+  staging-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: staging
+      POSTGRES_DB: fhv_staging
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}
+    volumes:
+      - staging_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U staging -d fhv_staging"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    <<: *staging-app
+    build:
+      context: .
+      dockerfile: Dockerfile.staging
+    depends_on:
+      staging-db:
+        condition: service_healthy
+    command: ["npm", "run", "db:migrate:deploy"]
+
+  family:
+    pull_policy: never
+    <<: *staging-app
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3200:3000"
+    command: ["npm", "start", "--", "--hostname", "0.0.0.0"]
+
+  admin:
+    pull_policy: never
+    <<: *staging-app
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3201:3001"
+    command: ["npm", "run", "start:admin", "--", "--hostname", "0.0.0.0"]
+
+  renewals:
+    image: node:24-bookworm-slim
+    restart: unless-stopped
+    environment:
+      BILLING_CRON_SECRET: ${BILLING_CRON_SECRET:?Set BILLING_CRON_SECRET}
+    depends_on:
+      - family
+    volumes:
+      - ./scripts/staging-renewals.mjs:/runner.mjs:ro
+    command: ["node", "/runner.mjs"]
+
+volumes:
+  staging_db:

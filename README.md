@@ -4,6 +4,10 @@ A Next.js application for private health records, measurements, family sharing, 
 
 See [the five-part roadmap](docs/project-roadmap.md), [agreed product requirements](docs/product-requirements.md), and [project structure](docs/project-structure.md).
 
+## Admin site
+
+The separate [admin app](docs/admin.md) runs at [localhost:3001](http://localhost:3001). Use `npm run dev:admin` with approved Firebase UIDs, or `npm run dev:admin:demo` for a temporary local emulator login. Both options use the configured database for the dashboard, family directory and user access controls. Confirmed changes in demo mode affect local records. The family site stays on port 3000.
+
 ## Accounts and usernames
 
 New accounts use a verified email, a unique username, and a password. Firebase Authentication sends verification/reset emails from its default domain and manages passwords. Sign in with either username or email. Usernames contain 3–30 letters, digits, periods, or underscores; they start and end with a letter or digit and cannot contain consecutive periods. Case and surrounding spaces are normalized, so `Mohit` and `mohit` identify the same account. Profile names remain separate and need not be unique.
@@ -78,7 +82,7 @@ Local verification and cloud release are separate. Vercel, Neon, and R2 configur
 ## Cloudflare R2 for new records
 
 1. Activate [R2](https://developers.cloudflare.com/r2/get-started/). Create a private Standard bucket per environment. Use the default jurisdiction and leave public access disabled.
-2. In the bucket settings, add a CORS policy. For local development use the JSON below. Replace localhost with the exact family app origin for each deployment.
+2. In the bucket settings, add a CORS policy. For local development use the JSON below. Replace localhost with the exact family app origin for each deployment. The admin app does not need bucket access.
 
 ```json
 [{"AllowedOrigins":["http://localhost:3000"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["content-type","content-length","if-none-match"],"MaxAgeSeconds":300}]
@@ -92,7 +96,7 @@ Local verification and cloud release are separate. Vercel, Neon, and R2 configur
 
 Uploads use a five-minute presigned PUT bound to the approved content type, exact byte length, and `If-None-Match: *`. The browser supplies that conditional header and automatically supplies the file length. Reusing a URL to overwrite an object is rejected. Completion validates stored size, MIME type, and signature; this is not a malware scanner.
 
-Each file is limited to 10 MiB. By default each account can prepare 20 uploads per hour and reserve at most 1 GiB across 1,000 records. Pending uploads count toward capacity; deleting a reservation does not reset its hourly attempt count. A serializable transaction checks capacity and creates the reservation together, preventing concurrent requests from exceeding it. Configure positive whole-number `UPLOADS_PER_HOUR`, `UPLOAD_STORAGE_LIMIT_MB` (MiB), and `UPLOAD_RECORD_LIMIT` values for the product's storage policy. These are application limits, not a replacement for provider billing alerts or hosting-layer abuse protection.
+Each file is limited to 10 MiB. By default each account can prepare 20 uploads per hour and reserve up to 1,000 records. Storage is pooled by family plan. An explicit UPLOAD_STORAGE_LIMIT_MB adds an account-wide cap. Pending uploads count toward capacity; deleting a reservation does not reset its hourly attempt count. A serializable transaction checks capacity and creates the reservation together, preventing concurrent requests from exceeding it. Configure positive whole-number `UPLOADS_PER_HOUR`, `UPLOAD_STORAGE_LIMIT_MB` (MiB), and `UPLOAD_RECORD_LIMIT` values for the product's storage policy. These are application limits, not a replacement for provider billing alerts or hosting-layer abuse protection.
 
 Download responses instruct clients not to cache health files. Links expire after five minutes. A link already issued may remain usable until expiry even after a share is revoked; subsequent app requests recheck permissions. This cannot erase a file that someone has already downloaded.
 

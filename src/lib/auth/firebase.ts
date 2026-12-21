@@ -76,14 +76,18 @@ async function firebaseRequest(operation: "signUp" | "signInWithPassword" | "sen
   }
 }
 
-export type FirebaseIdentity = { uid: string; email: string; verified: boolean; idToken: string };
+export type FirebaseIdentity = { uid: string; email: string; verified: boolean; authTime: number; idToken: string };
 async function checkedIdentity(result: FirebaseResult): Promise<FirebaseIdentity> {
   if (!result.idToken) throw new FirebaseRequestError();
   try {
     const decoded = await firebaseAuth().verifyIdToken(result.idToken, true);
     const account = await firebaseAuth().getUser(decoded.uid);
     if (account.disabled || !account.email || decoded.email?.toLowerCase() !== account.email.toLowerCase()) throw new FirebaseRequestError("credentials");
-    return { uid: account.uid, email: account.email.toLowerCase(), verified: account.emailVerified && decoded.email_verified === true, idToken: result.idToken };
+    return {
+      uid: account.uid, email: account.email.toLowerCase(),
+      verified: account.emailVerified && decoded.email_verified === true,
+      authTime: decoded.auth_time, idToken: result.idToken,
+    };
   } catch (error) {
     if (error instanceof FirebaseConfigurationError) throw error;
     throw new FirebaseRequestError("credentials");

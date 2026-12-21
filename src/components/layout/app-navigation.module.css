@@ -22,5 +22,6 @@
     flex-direction: column;
     align-self: flex-start;
     height: 100dvh;
+    overflow-y: auto;
   }
 }

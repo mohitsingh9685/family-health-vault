@@ -20,6 +20,7 @@ model User {
   accountEmail String? @unique
   passwordHash String?
   sessionVersion Int @default(0)
+  suspendedAt DateTime? @db.Timestamptz(3)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -69,7 +70,48 @@ model Profile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model Plan {
+  id          String @id @default(uuid())
+  name        String @unique
+  price       Int
+  members     Int
+  storageMB   Int
+  insights    Boolean @default(false)
+  exportIndex Boolean @default(false)
+  active      Boolean @default(true)
+  revision    Int @default(1)
+  families    Family[]
+}
+
+model Payment {
+  id          String @id @default(uuid())
+  familyId    String
+  family      Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  familyName  String
+  planName    String
+  amount      Int
+  kind        String
+  source      String
+  paid        Boolean
+  periodStart DateTime @db.Timestamptz(3)
+  periodEnd   DateTime @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([familyId, createdAt])
+  @@index([createdAt])
+}
+
 model Family {
+  payments   Payment[]
+  renewAt    DateTime? @db.Timestamptz(3)
+  autoRenew  Boolean @default(false)
+  billingDay Int?
+  @@index([renewAt])
+  planId      String @default("free")
+  planVersion Int @default(0)
+  plan        Plan @relation(fields: [planId], references: [id])
+  @@index([planId])
+
   id                    String                    @id @default(uuid())
   name                  String
   createdAt             DateTime                  @default(now())
@@ -178,6 +220,29 @@ model HealthMeasurement {
   @@index([userId, measuredAt])
   @@index([userId, type, measuredAt])
   @@unique([id, userId])
+}
+
+// Independent of family ownership. The browser holds the random token, never its digest.
+model AdminSession {
+  tokenHash   String   @id
+  projectId   String
+  firebaseUid String
+  authTime    DateTime @db.Timestamptz(3)
+  expiresAt   DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+// Deliberately independent of vault data. No profile, email or medical fields.
+model AdminEvent {
+  id         String   @id @default(uuid())
+  actorUid   String
+  action     String
+  targetId   String
+  relatedId  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([targetId, createdAt])
 }
 
 model LoginRateLimit {
@@ -319,4 +384,15 @@ model Appointment {
 enum AppointmentStatus {
   UPCOMING
   VISITED
+}
+
+model StaffAdmin {
+  firebaseUid String   @id
+  projectId   String
+  email       String
+  permissions String[] @default([])
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, email])
 }

@@ -12,6 +12,7 @@ import {
   CalendarDays,
   Activity,
   Settings,
+  Layers, Receipt,
   LogOut,
 } from "lucide-react";
 
@@ -60,6 +61,16 @@ export default function AppNavigation({
       activePath: "/health-trends",
       icon: Activity,
     },
+    {
+      name: "Family plan",
+      href: `/subscription?familyId=${encodeURIComponent(familyId)}`,
+      activePath: "/subscription",
+      icon: Layers,
+    },
+    ...(familyRole === "OWNER" ? [{
+      name: "Billing", href: "/billing?familyId=" + encodeURIComponent(familyId),
+      activePath: "/billing", icon: Receipt,
+    }] : []),
     {
       name: "Settings",
       href: `/settings?familyId=${encodeURIComponent(familyId)}`,

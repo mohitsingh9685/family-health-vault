@@ -14,6 +14,9 @@ async function emailBudget(email: string, purpose: string) {
 }
 
 async function ensureUnlinked(identity: FirebaseIdentity) {
+  if (await prisma.staffAdmin.findUnique({ where: { firebaseUid: identity.uid }, select: { firebaseUid: true } })) {
+    throw new RequestError("Use the admin site for this account.", 403);
+  }
   if (await prisma.firebaseIdentityDeletion.findUnique({ where: { firebaseUid: identity.uid } })) {
     throw new RequestError("Account deletion is still being completed. Please try again later.", 409);
   }
@@ -89,6 +92,11 @@ export async function requestFirebaseReset(identifier: string) {
   firebaseConfiguration();
   if (!(await reserveAttempt(rateLimitKey("firebase-reset-request", identifier), 3, 15 * 60_000))) return;
   if (identifier.includes("@")) {
+    const staff = await prisma.staffAdmin.findUnique({
+      where: { projectId_email: { projectId: firebaseConfiguration().projectId, email: identifier } },
+      select: { firebaseUid: true },
+    });
+    if (staff) return;
     // Also lets an email owner recover an unfinished Firebase registration.
     // Possession of that identity alone never links an existing vault account.
     try {

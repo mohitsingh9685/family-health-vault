@@ -258,3 +258,96 @@ test("metadata-only creation is refused and cleanup preserves existing metadata 
   assert.ok(removed.includes("medical/security-abandoned-upload"));
   assert.equal(await prisma.storageDeletion.count({ where: { storageKey: "medical/security-abandoned-upload" } }), 0);
 });
+
+test("only owners switch plans, quotas include pending uploads and members, exports stay personal", async () => {
+  const owner = await actor("plans_owner");
+  const member = await actor("plans_member");
+  const next = await actor("plans_next");
+  const family = await prisma.family.create({ data: { name: "Plan test", members: { create: [
+    { userId: owner.user.id, role: "OWNER" }, { userId: member.user.id },
+  ] } } });
+  const familyId = family.id;
+  const choose = (client: Browser, planId: string, version: number) => client.request("/api/subscription", {
+    method: "POST", headers: { origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({ familyId, planId, version, revision: 1 }),
+  });
+  const page = "/subscription?familyId=" + familyId;
+  const csv = "/api/subscription/export?familyId=" + familyId;
+  assert.equal((await owner.browser.request(page)).status, 200);
+  assert.equal((await owner.browser.request(csv)).status, 403);
+  assert.equal((await choose(member.browser, "premium", 0)).status, 403);
+  const code = await invitation(owner.browser, familyId);
+  const tiny = await prisma.plan.create({ data: { name: "Tiny", members: 2, storageMB: 1, price: 1 } });
+  assert.equal((await choose(owner.browser, tiny.id, 0)).status, 204);
+  const accept = () => next.browser.json("/api/families/invitations/accept", "POST", { code: code.code });
+  assert.equal((await accept()).status, 409);
+  assert.equal((await owner.browser.request("/api/families/" + familyId + "/invitations", { method: "POST" })).status, 409);
+  const record = await prisma.medicalRecord.create({ data: {
+    userId: member.user.id, storageKey: "medical/" + familyId + "/reserved", title: "Other member",
+    type: "OTHER", fileSize: 1048576,
+  } });
+  assert.equal((await owner.browser.json("/api/medical-records/upload", "POST", {
+    familyId, title: "Test", type: "BLOOD_REPORT", fileName: "a.pdf", fileSize: 1, contentType: "application/pdf",
+  })).status, 409);
+  assert.equal((await choose(owner.browser, "premium", 0)).status, 409);
+  assert.equal((await choose(owner.browser, "premium", 1)).status, 204);
+  assert.equal((await accept()).status, 201);
+  assert.equal((await choose(owner.browser, tiny.id, 2)).status, 409);
+  await prisma.medicalRecord.update({ where: { id: record.id }, data: { uploadStatus: "UPLOADED" } });
+  assert.match(await (await owner.browser.request(page)).text(), /Download my report index/);
+  assert.doesNotMatch(await (await owner.browser.request(csv)).text(), /Other member/);
+  assert.match(await (await member.browser.request(csv)).text(), /Other member/);
+  assert.equal((await choose(owner.browser, "free", 2)).status, 204);
+  assert.equal((await member.browser.request(csv)).status, 403);
+});
+
+test("billing scopes invoices, records failures, extends once and handles scheduled expiry", async () => {
+  const { processDue, term } = await import("../../src/lib/billing");
+  const feb = term(new Date("2026-01-31T06:00Z"));
+  assert.equal(feb.renewAt.toISOString(), "2026-02-28T06:00:00.000Z");
+  assert.equal(term(feb.renewAt, feb.billingDay).renewAt.toISOString(), "2026-03-31T06:00:00.000Z");
+  const owner = await actor("bill_owner");
+  const member = await actor("bill_member");
+  const family = await prisma.family.create({ data: { name: "Billing test", members: { create: [
+    { userId: owner.user.id, role: "OWNER" }, { userId: member.user.id },
+  ] } } });
+  const familyId = family.id;
+  const post = (client: Browser, body: object, path = "/api/billing") => client.request(path, {
+    method: "POST", headers: { origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({ familyId, revision: 1, ...body }),
+  });
+  const page = "/billing?familyId=" + familyId;
+  const current = () => prisma.family.findUniqueOrThrow({ where: { id: familyId } });
+  const checkout = { planId: "premium", version: 0 };
+  assert.equal((await post(owner.browser, { ...checkout, failed: true }, "/api/subscription")).status, 204);
+  assert.equal((await current()).planId, "free");
+  assert.equal((await post(owner.browser, checkout, "/api/subscription")).status, 204);
+  const initial = await current();
+  assert.ok(initial.renewAt);
+  const attempt = { version: 1, action: "renew" };
+  assert.equal((await post(member.browser, attempt)).status, 403);
+  assert.equal((await post(owner.browser, { ...attempt, action: "fail" })).status, 204);
+  assert.equal(await prisma.payment.count({ where: { familyId, paid: false } }), 2);
+  const results = await Promise.all([post(owner.browser, attempt), post(owner.browser, attempt)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [204, 409]);
+  const renewal = await prisma.payment.findFirstOrThrow({ where: { familyId, paid: true, kind: "Renewal" } });
+  assert.deepEqual(renewal.periodStart, initial.renewAt);
+  const invoice = page + "&invoice=" + renewal.id;
+  assert.match(await (await owner.browser.request(invoice)).text(), /Demo invoice only/);
+  const denied = await member.browser.request(invoice);
+  const html = await denied.text();
+  assert.match(denied.headers.get("location") || html, /\/family/);
+  assert.doesNotMatch(html, /Demo invoice only|Billing test|Total \(INR\)/);
+  const other = await prisma.family.create({ data: { name: "Other", members: { create: { userId: owner.user.id, role: "OWNER" } } } });
+  assert.doesNotMatch(await (await owner.browser.request("/billing?familyId=" + other.id + "&invoice=" + renewal.id)).text(), /Demo invoice only/);
+  assert.equal((await post(owner.browser, { version: 2, action: "enable" })).status, 204);
+  const expire = () => prisma.family.update({ where: { id: familyId }, data: { renewAt: new Date(0) } });
+  await expire();
+  await Promise.all([processDue(), processDue()]);
+  assert.equal(await prisma.payment.count({ where: { familyId, source: "Automatic" } }), 1);
+  assert.equal((await post(owner.browser, { version: 4, action: "disable" })).status, 204);
+  await expire();
+  await processDue();
+  assert.equal((await current()).planId, "free");
+  assert.match(await (await owner.browser.request(page)).text(), /Payment history/);
+});

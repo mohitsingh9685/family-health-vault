@@ -53,6 +53,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: username.includes("@") ? { accountEmail: username } : { username },
         });
 
+        if (user?.suspendedAt) return null;
+
         if (user?.firebaseUid) {
           // Both sign-in aliases share the account limit. Never fall back to an
           // old local hash when a provider owns this account's password.
@@ -112,9 +114,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!token.id || !Number.isInteger(token.sessionVersion)) return null;
         const account = await prisma.user.findUnique({
           where: { id: token.id },
-          select: { sessionVersion: true, username: true, firebaseUid: true },
+          select: { sessionVersion: true, username: true, firebaseUid: true, suspendedAt: true },
         });
-        if (!account || account.sessionVersion !== token.sessionVersion) return null;
+        if (!account || account.suspendedAt || account.sessionVersion !== token.sessionVersion) return null;
         if (account.firebaseUid && (token.firebaseUid !== account.firebaseUid || !token.firebaseSession ||
             !(await firebaseSessionValid(token.firebaseSession, account.firebaseUid)))) return null;
         if (!account.firebaseUid && token.firebaseUid) return null;

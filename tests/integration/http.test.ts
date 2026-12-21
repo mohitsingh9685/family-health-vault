@@ -210,3 +210,15 @@ test("record and appointment pages paginate after server-side filtering", { time
   assert.match(await page("appointments", "&page=2"), /Pagination clinic item 26\./);
   assert.match(await page("appointments", "&status=VISITED"), /Pagination clinic item 26\./);
 });
+
+test("suspended legacy users cannot sign in or reuse existing sessions", async () => {
+  const client = new Browser();
+  const username = "legacy_suspended";
+  assert.equal((await client.json("/api/auth/signup", "POST", { username, password: "test-password-123" })).status, 201);
+  const id = await client.signIn(username);
+  await prisma.user.update({ where: { id }, data: { suspendedAt: new Date(), sessionVersion: { increment: 1 } } });
+  assert.equal((await client.request("/api/health-measurements")).status, 401);
+  await assert.rejects(new Browser().signIn(username), /Sign in should create an authenticated session/);
+  await prisma.user.update({ where: { id }, data: { suspendedAt: null } });
+  assert.equal(await new Browser().signIn(username), id);
+});

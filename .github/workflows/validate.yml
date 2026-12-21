@@ -34,4 +34,6 @@ jobs:
       - run: npx --yes firebase-tools@15.31.0 emulators:exec --project demo-family-health-vault --config firebase.test.json --only auth "npm run test:firebase"
       - run: npm run build
       - run: npm run typecheck
+      - run: npm run build:admin
+      - run: npm run typecheck:admin
       - run: npm audit --audit-level=high

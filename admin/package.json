@@ -1,0 +1,13 @@
+{
+  "name": "family-health-vault-admin",
+  "private": true,
+  "scripts": {
+    "build": "cd .. && npm run build:admin",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^16.4.6",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  }
+}

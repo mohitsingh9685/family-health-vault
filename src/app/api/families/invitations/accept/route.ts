@@ -1,3 +1,4 @@
+import { checkSeat } from "@/lib/plans";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       });
       if (existingMembership) throw new RequestError("You are already a member of this family", 409);
 
+      await checkSeat(tx, invitation.familyId);
       const claimed = await tx.familyInvitation.updateMany({
         where: {
           id: invitation.id,

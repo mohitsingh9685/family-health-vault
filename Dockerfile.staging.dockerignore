@@ -1,0 +1,11 @@
+.git
+**/.next
+**/node_modules
+**/*.tsbuildinfo
+**/.env*
+**/.vercel
+**/*.log
+**/*.pem
+coverage
+out
+src/generated/prisma
