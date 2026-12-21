@@ -10,7 +10,7 @@ export const assignment = z.strictObject({
 });
 
 export function storageFilter(familyId: string) {
-  // The original S3 prefix is immutable, even after a share is revoked.
+  // The original R2 prefix is immutable, even after a share is revoked.
   return { storageKey: { startsWith: `medical/${familyId}/` } };
 }
 

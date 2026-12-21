@@ -89,7 +89,7 @@ async function fixture(username: string, legacyEmail?: string) {
     user, browser,
     async dispose() {
       await deliveryFailures(0);
-      // These accounts own no uploaded records; cascade cleanup cannot send to S3.
+      // These accounts own no uploaded records; cascade cleanup cannot send to R2.
       await prisma.user.deleteMany({ where: { id: user.id } });
     },
   };

@@ -19,10 +19,6 @@ jobs:
       POSTGRES_PASSWORD: local_test_only
       DATABASE_URL: postgresql://vault_test:local_test_only@127.0.0.1:5432/postgres
       AUTH_SECRET: build-only-placeholder-not-a-deployment-secret
-      AWS_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: test-only
-      AWS_SECRET_ACCESS_KEY: test-only
-      AWS_S3_BUCKET_NAME: test-only
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

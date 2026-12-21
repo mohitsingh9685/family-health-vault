@@ -7,7 +7,7 @@ import {
   createDownloadUrl,
   getObjectMetadata,
   verifyObjectContentSignature,
-} from "@/lib/s3";
+} from "@/lib/r2";
 
 export async function GET(
   _request: Request,
@@ -110,15 +110,8 @@ export async function GET(
       );
     }
 
-    // [API → S3]
-    // Generate a temporary URL without exposing AWS credentials.
-    // [API → S3]
-// Generate a temporary URL without exposing AWS credentials.
-const viewUrl = await createDownloadUrl(record.storageKey);
-
-// Redirect browser directly to S3 PDF URL.
-// Browser will open PDF instead of displaying JSON.
-return NextResponse.redirect(viewUrl);
+    const viewUrl = await createDownloadUrl(record.storageKey);
+    return NextResponse.redirect(viewUrl);
   } catch (error) {
     const knownError = requestErrorResponse(error);
     if (knownError) return knownError;

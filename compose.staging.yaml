@@ -7,10 +7,6 @@ x-staging-app: &staging-app
     DATABASE_URL: postgresql://staging:${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}@staging-db:5432/fhv_staging
     FHV_ENVIRONMENT: staging
     BILLING_MODE: simulated
-    AWS_REGION: ${AWS_REGION:-us-east-1}
-    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-local-staging-placeholder}
-    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-local-staging-placeholder}
-    AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME:-local-staging-placeholder}
 
 services:
   staging-db:

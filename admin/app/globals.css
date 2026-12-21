@@ -1,8 +1,8 @@
 :root {
-  --ink: #102c34;
-  --muted: #526872;
-  --teal: #00766c;
-  --line: #cad7db;
+  --ink: #1d1924;
+  --muted: #686175;
+  --teal: #692dc1;
+  --line: #ded9e8;
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p, dl, dd { margin: 0; }
@@ -11,7 +11,7 @@ button, .portal input { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; border: none; padding: 0; background: none; }
 a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 3px solid #3088cc; outline-offset: 4px; }
+:focus-visible { outline: 3px solid #8943ee; outline-offset: 4px; }
 .portal {
   min-height: 100svh;
   padding: 18px;
@@ -100,9 +100,9 @@ dialog p { margin-top: 14px; font-size: 15px; line-height: 1.6; color: var(--mut
   place-items: center;
   border-radius: 26px;
   background:
-    radial-gradient(ellipse at 13% 4%, #83e8cc 0, transparent 54%),
-    radial-gradient(ellipse at 9% 100%, #026e70 0, transparent 57%),
-    linear-gradient(146deg, #26c4b0 2%, #008682 42%, #003244 87%);
+    radial-gradient(ellipse at 13% 4%, #e5cbff 0, transparent 54%),
+    radial-gradient(ellipse at 9% 100%, #7e47de 0, transparent 57%),
+    linear-gradient(146deg, #bc92f8 2%, #7752c4 42%, #302146 87%);
 }
 .art::before {
   content: "";
@@ -139,7 +139,7 @@ dialog p { margin-top: 14px; font-size: 15px; line-height: 1.6; color: var(--mut
     inset: 12px 12px auto;
     height: var(--banner);
     border-radius: 18px;
-    background: linear-gradient(110deg, #003942 10%, #006860 65%, #45c2ae);
+    background: linear-gradient(110deg, #2b1e49 10%, #5b3695 65%, #ac83e2);
   }
   .shield { right: 2%; height: 97%; width: 30%; }
   .engraving { opacity: .4; }

@@ -71,7 +71,7 @@ async function fixture(username: string) {
       });
       await prisma.family.deleteMany({ where: { id: family.id } });
       await prisma.user.deleteMany({ where: { id: user.id } });
-      // No test uploads are sent to S3. Remove only this fixture's fresh jobs,
+      // No test uploads are sent to R2. Remove only this fixture's fresh jobs,
       // so another endpoint's after() callback cannot try external cleanup.
       const keys = records.flatMap((record) => record.storageKey ? [record.storageKey] : []);
       await prisma.storageDeletion.deleteMany({ where: { storageKey: { in: keys } } });

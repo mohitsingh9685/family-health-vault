@@ -166,6 +166,8 @@ export default function HealthRecordsWorkspace({
           "If-None-Match": "*",
         },
         body: file,
+      }).catch(() => {
+        throw new Error("Could not reach file storage. Check your connection or ask the administrator to check the bucket CORS policy.");
       });
 
       if (!uploadResponse.ok) {
@@ -429,8 +431,9 @@ export default function HealthRecordsWorkspace({
               </label>
 
               <label className="text-sm font-medium text-slate-700">
-                Title
+                Title (required)
                 <input
+                  required
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="e.g. Kidney function test – August 2026"

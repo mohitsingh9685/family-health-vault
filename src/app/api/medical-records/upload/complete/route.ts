@@ -1,5 +1,5 @@
 import { logServerError, readJson, requestErrorResponse } from "@/lib/http";
-// Relation: Frontend → Upload Complete API → S3 → PostgreSQL.
+// Relation: Frontend → Upload Complete API → R2 → PostgreSQL.
 
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
@@ -11,7 +11,7 @@ import {
 import {
   getObjectMetadata,
   verifyObjectContentSignature,
-} from "@/lib/s3";
+} from "@/lib/r2";
 import { z } from "zod";
 
 const completeUploadSchema = z.object({
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // API → s3.ts → S3: verify the uploaded object's trusted metadata.
+    // API → r2.ts → R2: verify the uploaded object's trusted metadata.
     const objectMetadata = await getObjectMetadata(
       medicalRecord.storageKey,
     );
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // S3 metadata and content signature verified → mark as uploaded.
+    // R2 metadata and content signature verified → mark as uploaded.
     await prisma.medicalRecord.updateMany({
       where: {
         id: medicalRecord.id,

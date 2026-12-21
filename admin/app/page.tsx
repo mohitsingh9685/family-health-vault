@@ -38,9 +38,11 @@ export default async function Dashboard() {
         ))}
       </div>
       <div className="charts">
-        <Growth history={data.history} />
+        <Growth history={data.history} daily={data.daily} />
         <section className="panel breakdown">
-          <h2>Sign-in methods</h2>
+          <div className="panel-top"><h2>Sign-in methods</h2>
+            <span className="stat-caption">{Math.round(share)}% linked</span>
+          </div>
           <div className="ring-body">
             <div className="ring" aria-hidden style={{ background: data.userTotal
               ? `conic-gradient(var(--sea) ${share}%, var(--lilac) 0)` : "#e9eff2" }}>

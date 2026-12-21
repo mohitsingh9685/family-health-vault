@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { usage } from "@/lib/plans";
 import { auth } from "@/auth";
 import HealthDashboard from "@/components/dashboard/health-dashboard";
 import { getUpcomingAppointments } from "@/lib/appointments";
@@ -125,8 +126,11 @@ export default async function HomePage({
     userId,
   );
 
-  const userVitals = await getUserVitals(userId);
-  const healthTrends = await getHealthTrends(userId, trendRange);
+  const [userVitals, healthTrends, capacity] = await Promise.all([
+    getUserVitals(userId),
+    getHealthTrends(userId, trendRange),
+    usage(prisma, membership.familyId),
+  ]);
   // Return only uploaded records owned by the user or explicitly shared
   // with the selected family.
 
@@ -191,6 +195,8 @@ const recentMedicalRecords =
       familyName={membership.family.name}
       familyRole={membership.role}
       userName={currentUserName}
+      plan={capacity.plan}
+      bytes={capacity.bytes}
       latestVitals={userVitals}
       familyOverview={familyOverview}
       trends={healthTrends}

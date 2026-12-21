@@ -14,7 +14,7 @@
 
 - Next.js application hosted on Vercel.
 - Neon PostgreSQL, accessed through Prisma.
-- Private AWS S3 storage for original medical documents.
+- Private R2 storage for original medical documents.
 - Authentication, family membership and sharing, medical records, health measurements, and appointments already exist.
 
 ## Agreed AI scope

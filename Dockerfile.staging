@@ -9,6 +9,5 @@ RUN npm ci
 COPY . .
 # Next loads server modules at build time. Use placeholders and inject secrets at runtime.
 RUN export DATABASE_URL=postgresql://build@localhost:5432/fhv_staging \
-    AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=build-only AWS_SECRET_ACCESS_KEY=build-only AWS_S3_BUCKET_NAME=build-only \
     && npm run build && npm run build:admin
 ENV NODE_ENV=production

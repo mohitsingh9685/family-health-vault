@@ -34,12 +34,35 @@ With the Firebase CLI installed and port 9099 free, run `npm run dev:admin:demo`
 
 An empty UID list blocks sign-in. There is no public admin registration, username fallback, or automatic access for family owners. To remove access, remove the UID and restart or redeploy the admin site. For immediate provider-wide revocation, disable the account in Firebase or revoke its refresh tokens.
 
+## Vercel deployment
+
+1. Keep the existing family project rooted at the repository root. Create a second Vercel project from the same repository for the admin site. Use the same production branch (`main`) for both. Keep production secrets out of previews.
+2. Back up the production Neon branch. Review pending migrations before applying them. This release adds sessions, management, plans, billing and staff. Existing families start on Free with three seats and 500 MiB. Over-limit families retain existing data but may be unable to add members or files. The family setting `UPLOAD_STORAGE_LIMIT_MB=1024` retains a separate 1 GiB account cap.
+3. From the updated repository root with dependencies installed, use the Neon **direct** migration URL with a migration role. In macOS zsh, paste it at the hidden prompt. The subshell keeps the value out of shell history and leaves local settings untouched. Check the printed database and pending migrations before entering yes.
+
+```zsh
+(
+  read -rs 'DATABASE_URL?Neon direct URL: '
+  echo
+  [[ "$DATABASE_URL" == postgres*://* ]] || exit 1
+  export DATABASE_URL
+  ./node_modules/.bin/prisma migrate status
+  read -r 'answer?Apply pending migrations to this database? Type yes: '
+  [[ "$answer" == yes ]] && npm run db:migrate:deploy
+)
+```
+
+If status reports a failed or divergent history, stop and reconcile it before deploying. Never run a database reset. Vercel production builds perform a read-only schema check. If the automatic family build failed before migration, redeploy the latest main commit after migration. Confirm family sign-in works before granting admin access.
+4. In the new project select Next.js, Node 24 and Root Directory **admin**. Enable **Include files outside the root directory in the Build Step** for the shared dependencies, Prisma schema and source. Leave build and output overrides off. The admin vercel.json installs with `cd .. && npm ci` and runs the admin build. The family cleanup cron stays with the root project.
+5. Add the production variables below. Use a pooled URL to the same database for runtime. Set ADMIN_ORIGIN to the assigned production hostname including https:// and no trailing slash. If Vercel assigns another domain, update the value and redeploy. For a super admin, copy the verified Email/Password user's UID from Firebase Authentication → Users. Do not use a project ID, email or emulator account.
+6. Open / in a private window. Expect /signin. Verify the approved UID can open the dashboard, a regular account is denied, and signing out blocks direct access to /users. Test on the configured production domain.
+
 ## Security and deployment
 
 - Sign-in and sign-out check the full request origin. A database-backed rate limit protects password attempts. Each one-hour session uses a separate HttpOnly, SameSite=Strict cookie. Only a token digest is stored in PostgreSQL. Sign-out deletes the session. The family site's cookies are independent. Browsers share cookies across ports on the same hostname, so use a separate HTTPS hostname for the deployed admin site.
 - Each protected page calls `requireAdmin()`. Any new admin API or mutation must call `currentAdmin()` and reject a missing identity **before** reading or changing data. Both helpers check expiry, the Firebase project, approved UID, verified email, provider status, and [Firebase revocation time](https://firebase.google.com/docs/auth/admin/manage-sessions).
-- Apply both admin migrations once to the target database before starting the new app. Build with `npm run build:admin`. Start using `npm run start:admin` behind HTTPS. Set `ADMIN_ORIGIN` to the exact HTTPS origin without a trailing slash, and set `ADMIN_FIREBASE_UIDS`, `DATABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` in the admin runtime. Optionally set `APP_URL` to the family app URL for the return link. Keep all settings server-only. Never set `FIREBASE_AUTH_EMULATOR_HOST` on a deployment.
-- Use a restricted runtime database role and separate migration credentials. Alongside sessions and rate limits, allow reading directory fields on User, Profile, Family, FamilyMember and FamilyInvitation. Limit changes to user session version and suspension, family name, update timestamps, member roles, invitation revocation, and reading and inserting AdminEvent rows. The admin app needs no medical tables or AWS credentials.
+- Apply all five December 20 migrations once to the target database before starting the new app. Build with `npm run build:admin`. Start using `npm run start:admin` behind HTTPS. Set `ADMIN_ORIGIN` to the exact HTTPS origin without a trailing slash, and set `ADMIN_FIREBASE_UIDS`, `DATABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` in the admin runtime. Optionally set `APP_URL` to the family app URL for the return link. Keep all settings server-only. Never set `FIREBASE_AUTH_EMULATOR_HOST` on a deployment.
+- Use a restricted runtime database role and separate migration credentials. Alongside sessions and rate limits, allow reading directory fields on User, Profile, Family, FamilyMember and FamilyInvitation. Limit changes to user session version and suspension, family name, update timestamps, member roles, invitation revocation, and reading and inserting AdminEvent rows. The admin app uses aggregate storage metadata as described below and needs no R2 credentials.
 - Deploy the family application with the same Prisma schema and updated sign-in checks before enabling user management. Regenerate the client in a running development container with `docker compose exec app npm run db:generate`.
 - Run `npm run typecheck:admin` and the [Firebase integration suite](firebase-authentication.md#verification-and-limits). Tests run the admin site on port 3102 against the Auth emulator and a disposable database.
 

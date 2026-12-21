@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { deleteStoredFile } from "@/lib/s3";
+import { deleteStoredFile } from "@/lib/r2";
 
 export async function processStorageDeletions(remove = deleteStoredFile) {
   // Stale upload preparation and failed uploads must not accumulate indefinitely.

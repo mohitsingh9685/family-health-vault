@@ -51,9 +51,16 @@ export function Console({ section, admin, children }: ConsoleProps) {
       </div>
       <main className="frame content">
         <div className="page-top">
-          <h1>{section}</h1>
+          <div>
+            <p className="console-date">{new Date().toLocaleDateString("en-IN", {
+              weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata",
+            })}</p>
+            <h1>{section === "Overview" ? "Vault overview" : section}</h1>
+          </div>
           <div className="source">
             {local && <span><Database size={15} />Local database</span>}
+            {section === "Overview" && canAccess(admin, "families") &&
+              <Link className="console-action" href="/families">Manage families</Link>}
             <Refresh />
           </div>
         </div>

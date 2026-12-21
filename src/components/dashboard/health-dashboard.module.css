@@ -1,26 +1,100 @@
-.summary {
-  background-color: #115e59;
+.workspace {
+  --accent: #7333cf;
+  --dim: #716b7d;
+  width: min(94%,1480px);
+  padding-block: 28px 56px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
-
-.columns,
-.vitals {
+.welcome, .actions, .actions a, .top, .top a, .vitals article > div, .row, .readout, .tabs, .range, .more, .legend {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.welcome, .top, .readout { justify-content: space-between; flex-wrap: wrap; }
+.welcome { margin-bottom: 24px; gap: 18px; }
+.welcome p, .workspace small, .row p, .meter p, .vitals p, .readout p, .legend {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 450;
+  color: var(--dim);
+  letter-spacing: normal;
+}
+.welcome p { font-family: var(--font-geist-mono); font-size: 13px; }
+.welcome h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 630; line-height: 1.25; margin-top: 5px; }
+.actions { flex-wrap: wrap; }
+.actions a { background: #ffffffad; border: 1px solid #e6e1ed; padding: 10px 15px; border-radius: 10px; font-weight: 540; font-size: 13px; }
+.actions a:last-child { background: #1c1922; color: white; border-color: transparent; }
+.actions a:hover { background: var(--accent); color: white; }
+.grid {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1fr);
+  grid-template-areas: "vitals vitals capacity" "chart chart capacity" "chart chart visits" "members members records";
+  gap: 14px;
 }
-
-@media (min-width: 36rem) {
-  .vitals {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.grid section { background: #ffffffdf; border-radius: 19px; min-width: 0; padding: 23px 25px; }
+.workspace h2 { font-size: 18px; font-weight: 610; }
+.top a, .more { gap: 4px; font-size: 13px; color: var(--accent); font-weight: 550; }
+.top a:hover, .more:hover, a.row:hover { color: #441891; text-decoration: underline; }
+.vitals { grid-area: vitals; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.vitals article > div { font-size: 13px; font-weight: 530; gap: 7px; }
+.vitals article > div span { padding: 6px; border-radius: 9px; }
+.vitals strong, .meter strong, .readout strong { display: block; font-size: clamp(23px, 2vw, 32px); font-weight: 540; letter-spacing: -.055em; }
+.vitals strong { margin: 8px 0 3px; }
+.visits { grid-area: visits; }
+.capacity { grid-area: capacity; }
+.records { grid-area: records; }
+.members { grid-area: members; }
+.meter { margin-top: 20px; }
+.meter > div { background: #efeaf8; height: 21px; margin-top: 8px; border-radius: 5px; mask: repeating-linear-gradient(to right, black 0 calc(2.5% - 2px), transparent calc(2.5% - 2px) 2.5%); }
+.meter > div span { display: block; height: 100%; background: linear-gradient(95deg, #6835d8, #bb7aff); }
+.meter:last-child > div span { background: linear-gradient(95deg, #238d85, #3cce9e); }
+.row { gap: 12px; padding: 15px 0; border-bottom: 1px solid #eeeaf4; }
+.row:last-child { border-bottom: 0; padding-bottom: 0; }
+.row > svg, .row > span { background: #efe8ff; border-radius: 12px; padding: 10px; width: 39px; height: 39px; color: #7737d9; flex: none; }
+.row > span { text-align: center; font-weight: 610; border-radius: 50%; }
+.row:nth-child(3n) > span { background: #dff8f1; color: #136a54; }
+.row:nth-child(3n + 1) > span { background: #fff0ce; color: #87521a; }
+.row strong { font-weight: 590; }
+.row small { margin-left: auto; flex: none; }
+.row p { margin-top: 4px; }
+.chart { grid-area: chart; display: flex; flex-direction: column; }
+.tabs { gap: 22px; border-bottom: 1px solid #ebe7f1; margin: 14px 0 12px; }
+.tabs button { padding: 9px 0; color: var(--dim); font-size: 13px; border-bottom: 2px solid transparent; }
+.tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.range { background: #f4f2f8; border-radius: 9px; padding: 3px; gap: 2px; }
+.range a { padding: 5px 11px; color: var(--dim); border-radius: 7px; font-size: 12px; }
+.range a[aria-current] { background: white; box-shadow: 0 1px 4px #28213914; color: var(--accent); }
+.legend span::before { content: ""; display: inline-block; margin-right: 5px; background: #963cf4; border-radius: 50%; width: 8px; height: 8px; }
+.legend span + span::before { background: #51beac; }
+.plot { position: relative; min-height: 165px; flex: 1; margin: 24px 12px 40px 36px; }
+.tick { position: absolute; width: 100%; border-top: 1px dashed #e6e2eb; }
+.tick span { position: absolute; right: calc(100% + 9px); transform: translateY(-55%); }
+.bars { position: absolute; inset: 0; display: flex; }
+.bars button { position: relative; display: flex; justify-content: center; align-items: end; flex: 1; min-width: 0; }
+.bars i { width: 42%; max-width: 54px; border-radius: 7px 7px 0 0; background: repeating-linear-gradient(-36deg,#ffffff35 0 1px,transparent 1px 4px),linear-gradient(#9235e9,#cf91ff); }
+.bars i:only-of-type { width: 82%; }
+.bars i + i { background: linear-gradient(#3db69d,#a7ebd5); }
+.bars button:is(:hover,:focus-visible) { background: #915df014; }
+.bars span, .tick span { font: 11px var(--font-geist-mono); white-space: nowrap; color: var(--dim); }
+.bars span { position: absolute; top: calc(100% + 11px); }
+.more { margin-top: 8px; align-self: flex-end; }
+.empty { display: flex; flex: 1; flex-direction: column; min-height: 150px; justify-content: center; align-items: center; gap: 7px; color: var(--dim); font-size: 13px; }
+.empty span, .empty svg { color: var(--accent); }
+.empty span { font-weight: 550; }
+@media(max-width: 1160px) {
+  .vitals { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .grid { grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); grid-template-areas: "vitals capacity" "chart visits" "members records"; }
 }
-
-@media (min-width: 76rem) {
-  .columns {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .vitals {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+@media(max-width: 800px) {
+  .grid { grid-template-columns: 1fr; grid-template-areas: "vitals" "chart" "visits" "members" "capacity" "records"; }
+  .grid section { padding: 18px; }
+  .tabs { gap: 13px; }
+  .workspace { padding-top: 16px; }
+  .row { flex-wrap: wrap; }
+  .row > div { flex: 1; }
+  .actions a { font-size: 12px; padding: 9px; }
+  .vitals article > div { font-size: 12px; }
 }
+.empty { text-align: center; }
+.bars button:nth-child(n+7):last-child span { right: 0; }
