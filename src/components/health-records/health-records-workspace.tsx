@@ -431,8 +431,9 @@ export default function HealthRecordsWorkspace({
               </label>
 
               <label className="text-sm font-medium text-slate-700">
-                Title
+                Title (required)
                 <input
+                  required
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="e.g. Kidney function test – August 2026"

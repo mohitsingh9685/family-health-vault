@@ -1,209 +1,71 @@
-import { trendPath } from "@/lib/trend-path";
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { Activity, ArrowUpRight } from "lucide-react";
+import type { HealthTrends } from "@/lib/dashboard/get-health-trends";
+import styles from "./health-dashboard.module.css";
 
-import type {
-  HealthTrendRange,
-  HealthTrends,
-} from "@/lib/dashboard/get-health-trends";
+const metrics = {
+  bloodPressure: ["Blood pressure", "mmHg"],
+  weight: ["Weight", "kg"],
+  bloodSugar: ["Blood sugar", "mg/dL"],
+} as const;
+type Metric = keyof typeof metrics;
+const keys = Object.keys(metrics) as Metric[];
 
-type DashboardHealthTrendsProps = {
-  familyId: string;
-  trends: HealthTrends;
-  latestVitals: {
-    bloodPressure: string;
-    weight: string;
-    sugar: string;
-  };
-};
-
-function ReadingCount({ count }: { count: number }) {
-  return (
-    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-      {count} {count === 1 ? "reading" : "readings"}
-    </span>
-  );
+function label(value: number) {
+  return value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
 
-function EmptyTrend() {
-  return (
-    <div className="flex h-14 items-center justify-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-400">
-      No measurements in this period
+export default function DashboardHealthTrends({ familyId, trends }: { familyId: string; trends: HealthTrends }) {
+  const [metric, setMetric] = useState<Metric>(() => keys.find(key => trends[key].length) ?? "bloodPressure");
+  const [focus, setFocus] = useState<number | null>(null);
+  const readings = trends[metric];
+  const values = readings.map(r => "systolic" in r ? [r.systolic, r.diastolic] : [r.value]);
+  const high = values.reduce((max, pair) => Math.max(max, ...pair), 0);
+  const step = Math.max(1, Math.ceil(high / 5));
+  const pct = (value: number) => value / (step * 5) * 100;
+  const index = Math.min(focus ?? readings.length - 1, readings.length - 1);
+  const selected = readings[index];
+  const date = (i: number) => new Date(readings[i].measuredAt).toLocaleDateString("en-IN", {
+    month: "short", day: "numeric", timeZone: "Asia/Kolkata",
+  });
+  return <section id="health-trends" className={styles.chart}>
+    <div className={styles.top}>
+      <h2>Health trends</h2>
+      <div className={styles.range}>
+        {[7, 30, 90].map(n => <Link key={n} aria-current={n === trends.rangeDays ? "page" : undefined}
+          href={`/home?familyId=${familyId}&range=${n}`} scroll={false}>{n}d</Link>)}
+      </div>
     </div>
-  );
-}
-
-export default function DashboardHealthTrends({
-  familyId,
-  trends,
-  latestVitals,
-}: DashboardHealthTrendsProps) {
-  const systolic = trends.bloodPressure.map(
-    (measurement) => measurement.systolic,
-  );
-  const diastolic = trends.bloodPressure.map(
-    (measurement) => measurement.diastolic,
-  );
-  const weights = trends.weight.map((measurement) => measurement.value);
-  const sugars = trends.bloodSugar.map(
-    (measurement) => measurement.value,
-  );
-
-  return (
-    <section
-      id="health-trends"
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-950">
-            Health trends
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Your measurements from the last {trends.rangeDays} days. Charts use mmHg, kg, and mg/dL; cards show recorded units.
-          </p>
-        </div>
-
-        <div
-          className="flex rounded-lg border border-slate-200 bg-slate-50 p-1"
-          aria-label="Trend range"
-        >
-          {([7, 30, 90] as HealthTrendRange[]).map((range) => (
-            <Link
-              key={range}
-              href={`/home?familyId=${encodeURIComponent(familyId)}&range=${range}#health-trends`}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                trends.rangeDays === range
-                  ? "bg-white text-teal-700 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              {range}d
-            </Link>
-          ))}
+    <div className={styles.tabs}>
+      {keys.map(key => <button key={key} aria-pressed={metric === key}
+        onClick={() => { setMetric(key); setFocus(null); }}>{metrics[key][0]}</button>)}
+    </div>
+    {selected ? <>
+      <div className={styles.readout}>
+        <strong>{values[index].map(label).join("/")} <small>{metrics[metric][1]}</small></strong>
+        <p>{date(index)} · {readings.length} {readings.length === 1 ? "reading" : "readings"}</p>
+      </div>
+      {metric === "bloodPressure" && <div className={styles.legend}><span>Systolic</span><span>Diastolic</span></div>}
+      <div className={styles.plot} onMouseLeave={() => setFocus(null)} onBlur={() => setFocus(null)}>
+        {[0, 1, 2, 3, 4, 5].map(i => <div className={styles.tick} key={i} style={{ bottom: i * 20 + "%" }}>
+          <span>{label(step * i)}</span>
+        </div>)}
+        <div className={styles.bars}>
+          {readings.map((r, i) => <button type="button" key={r.id} onFocus={() => setFocus(i)}
+            onMouseEnter={() => setFocus(i)} onClick={() => setFocus(i)}
+            aria-label={date(i) + ", " + values[i].map(label).join("/") + " " + metrics[metric][1]}>
+            {values[i].map((value, j) => <i key={j} style={{ height: pct(value) + "%" }} />)}
+            {(readings.length - 1 - i) % Math.ceil(readings.length / 4) === 0 && <span>{date(i)}</span>}
+          </button>)}
         </div>
       </div>
-
-      {trends.omittedReadings > 0 && <p className="mt-4 text-sm text-amber-800">{trends.omittedReadings} readings are excluded from charts because their units or values need review.</p>}
-
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Blood pressure
-          </p>
-          <div className="mt-2 flex items-end justify-between gap-3">
-            <div>
-              <span className="text-2xl font-bold text-slate-950">
-                {latestVitals.bloodPressure}
-              </span>
-            </div>
-            <ReadingCount count={trends.bloodPressure.length} />
-          </div>
-
-          <div className="mt-4">
-            {systolic.length > 0 ? (
-              <svg
-                viewBox="0 0 180 54"
-                className="h-14 w-full"
-                role="img"
-                aria-label="Blood-pressure trend"
-              >
-                <path d="M4 18H176M4 40H176" stroke="#E2E8F0" />
-                <path
-                  d={trendPath(trends.bloodPressure.map((r) => ({ measuredAt: r.measuredAt, value: r.systolic })), Math.min(...diastolic, ...systolic), Math.max(...diastolic, ...systolic), 180, 38)}
-                  fill="none"
-                  stroke="#0F766E"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={trendPath(trends.bloodPressure.map((r) => ({ measuredAt: r.measuredAt, value: r.diastolic })), Math.min(...diastolic, ...systolic), Math.max(...diastolic, ...systolic), 180, 38)}
-                  fill="none"
-                  stroke="#38BDF8"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <EmptyTrend />
-            )}
-          </div>
-        </article>
-
-        <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Weight
-          </p>
-          <div className="mt-2 flex items-end justify-between gap-3">
-            <div>
-              <span className="text-2xl font-bold text-slate-950">
-                {latestVitals.weight}
-              </span>
-            </div>
-            <ReadingCount count={trends.weight.length} />
-          </div>
-
-          <div className="mt-4">
-            {weights.length > 0 ? (
-              <svg
-                viewBox="0 0 180 54"
-                className="h-14 w-full"
-                role="img"
-                aria-label="Weight trend"
-              >
-                <path d="M4 18H176M4 40H176" stroke="#E2E8F0" />
-                <path
-                  d={trendPath(trends.weight, Math.min(...weights), Math.max(...weights), 180, 50)}
-                  fill="none"
-                  stroke="#64748B"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <EmptyTrend />
-            )}
-          </div>
-        </article>
-
-        <article className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Blood sugar
-          </p>
-          <div className="mt-2 flex items-end justify-between gap-3">
-            <div>
-              <span className="text-2xl font-bold text-slate-950">
-                {latestVitals.sugar}
-              </span>
-            </div>
-            <ReadingCount count={trends.bloodSugar.length} />
-          </div>
-
-          <div className="mt-4">
-            {sugars.length > 0 ? (
-              <svg
-                viewBox="0 0 180 54"
-                className="h-14 w-full"
-                role="img"
-                aria-label="Blood-sugar trend"
-              >
-                <path
-                  d={trendPath(trends.bloodSugar, Math.min(...sugars), Math.max(...sugars), 180, 50)}
-                  fill="none"
-                  stroke="#0EA5E9"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <EmptyTrend />
-            )}
-          </div>
-        </article>
-      </div>
-    </section>
-  );
+    </> : <Link className={styles.empty} href={`/health-records?familyId=${familyId}`}>
+      <Activity size={30} />No {metrics[metric][0].toLowerCase()} readings in the last {trends.rangeDays} days<span>Add health data</span>
+    </Link>}
+    {trends.omittedReadings > 0 && <p>{trends.omittedReadings} readings need a unit or value review.</p>}
+    <Link className={styles.more} href={`/health-trends?familyId=${familyId}&range=${trends.rangeDays}`}>Detailed trends <ArrowUpRight size={15} /></Link>
+  </section>;
 }

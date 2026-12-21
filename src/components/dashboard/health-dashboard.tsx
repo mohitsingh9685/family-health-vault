@@ -2,7 +2,7 @@ import styles from "./health-dashboard.module.css";
 
 import Link from "next/link";
 import {
-  Activity,
+  ArrowUpRight, Plus,
   CalendarDays,
   Droplets,
   FileText,
@@ -42,6 +42,8 @@ type RecentRecord = {
 type HealthDashboardProps = {
   familyId: string;
   familyName: string;
+  plan: { name: string; members: number; storageMB: number };
+  bytes: number;
   familyRole: "OWNER" | "MEMBER";
   userName: string;
   latestVitals: {
@@ -85,7 +87,7 @@ function changeLabel(values: number[], unit: string) {
 
 export default function HealthDashboard({
   familyId,
-  familyName,
+  familyName, plan, bytes,
   familyRole,
   userName,
   latestVitals,
@@ -95,33 +97,13 @@ export default function HealthDashboard({
   recentMedicalRecords,
 }: HealthDashboardProps) {
   const latestBloodPressures = trends.bloodPressure.slice(-2);
-  const bloodPressureNotice =
-    latestBloodPressures.length === 2 &&
-      (latestBloodPressures[0].systolic !== latestBloodPressures[1].systolic || latestBloodPressures[0].diastolic !== latestBloodPressures[1].diastolic)
-      ? {
-          title: "Latest blood pressure changed",
-          detail: `${latestBloodPressures[0].systolic}/${latestBloodPressures[0].diastolic} → ${latestBloodPressures[1].systolic}/${latestBloodPressures[1].diastolic} mmHg`,
-          href: `#health-trends`,
-        }
-      : null;
-  const nextAppointment = upcomingAppointments[0];
-  const notice = bloodPressureNotice ??
-    (nextAppointment
-      ? {
-          title: "Next family appointment",
-          detail: `${nextAppointment.hospitalName} · ${formatAppointmentDate(nextAppointment.appointmentDate, nextAppointment.timeZone)}`,
-          href: `/appointments?familyId=${encodeURIComponent(familyId)}`,
-        }
-      : null);
-
   const vitalCards = [
     {
       title: "Blood pressure",
       value: latestVitals.bloodPressure,
-      unit: "",
       note:
         trends.bloodPressure.length >= 2
-          ? `${latestBloodPressures.length} recent readings`
+          ? `Previous ${latestBloodPressures[0].systolic}/${latestBloodPressures[0].diastolic} mmHg`
           : "Latest reading",
       icon: HeartPulse,
       color: "text-rose-600",
@@ -130,7 +112,6 @@ export default function HealthDashboard({
     {
       title: "Weight",
       value: latestVitals.weight,
-      unit: "",
       note: changeLabel(
         trends.weight.map((measurement) => measurement.value), "kg",
       ),
@@ -141,7 +122,6 @@ export default function HealthDashboard({
     {
       title: "Blood sugar",
       value: latestVitals.sugar,
-      unit: "",
       note: changeLabel(
         trends.bloodSugar.map((measurement) => measurement.value), "mg/dL",
       ),
@@ -152,7 +132,6 @@ export default function HealthDashboard({
     {
       title: "Oxygen saturation",
       value: latestVitals.spo2,
-      unit: "",
       note: "Latest reading",
       icon: Wind,
       color: "text-teal-700",
@@ -169,373 +148,98 @@ export default function HealthDashboard({
         memberCount={familyOverview.length}
       />
 
-      <div className="min-w-0 flex-1">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3 lg:px-8">
+      <div className={styles.workspace}>
+        <header className={styles.welcome}>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {new Intl.DateTimeFormat("en-IN", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              }).format(new Date())}
-            </p>
-            <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950">
-              Good to see you, {userName}
-            </h1>
+            <p>{familyName} · {new Intl.DateTimeFormat("en-IN", {
+              weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata",
+            }).format(new Date())}</p>
+            <h1>Good to see you, {userName}</h1>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href={`/health-records?familyId=${familyId}`}
-              className="hidden rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
-            >
-              + Add health data
-            </Link>
+          <div className={styles.actions}>
+            <Link href={`/appointments?familyId=${familyId}`}><CalendarDays size={16} />Appointments</Link>
+            <Link href={`/health-records?familyId=${familyId}`}><Plus size={17} />Add health data</Link>
           </div>
         </header>
-
-        <nav
-          aria-label="Dashboard navigation"
-          className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 lg:hidden"
-        >
-          <Link
-            href={`/home?familyId=${encodeURIComponent(familyId)}`}
-            className="whitespace-nowrap rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700"
-          >
-            Overview
-          </Link>
-          <Link
-            href={`/family/${familyId}`}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
-          >
-            Family
-          </Link>
-          <Link
-            href={`/health-records?familyId=${familyId}`}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
-          >
-            Records
-          </Link>
-          <Link
-            href={`/appointments?familyId=${encodeURIComponent(familyId)}`}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
-          >
-            Appointments
-          </Link>
-          <Link
-            href={`/health-trends?familyId=${encodeURIComponent(familyId)}&range=${trends.rangeDays}`}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
-          >
-            Trends
-          </Link>
-          <Link
-            href={`/settings?familyId=${familyId}`}
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-slate-600"
-          >
-            Settings
-          </Link>
-        </nav>
-
-        <div className="mx-auto max-w-[1480px] px-4 py-4 sm:px-6 lg:px-7">
-          <div className={notice ? styles.columns : undefined}>
-            <section className={`${styles.summary} rounded-2xl p-4 text-white shadow-sm`}>
-              <p className="text-xs font-semibold uppercase tracking-wide text-teal-100">
-                Family health summary
-              </p>
-              <div className="mt-2 flex items-center justify-between gap-6">
-                <div>
-                  <h2 className="text-2xl font-bold">
-                    {familyName} overview
-                  </h2>
-                  <p className="mt-2 text-sm text-teal-100">
-                    {familyOverview.length}{" "}
-                    {familyOverview.length === 1 ? "member" : "members"} ·{" "}
-                    {upcomingAppointments.length}{" "}
-                    {upcomingAppointments.length === 1
-                      ? "upcoming appointment"
-                      : "upcoming appointments"}{" "}
-                    · {recentMedicalRecords.length} recent records
-                  </p>
-                </div>
-                <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/10 md:flex">
-                  <Activity size={34} aria-hidden="true" />
-                </div>
-              </div>
-            </section>
-
-            {notice && (
-              <Link
-                href={notice.href}
-                className="rounded-2xl border border-amber-200 bg-amber-50 p-4 transition hover:border-amber-300"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-                  Dashboard notice
-                </p>
-                <h2 className="mt-2 font-semibold text-slate-950">
-                  {notice.title}
-                </h2>
-                <p className="mt-2 text-sm text-amber-800">
-                  {notice.detail} <span aria-hidden="true">›</span>
-                </p>
-              </Link>
-            )}
-          </div>
-
-          <section className="mt-4">
-            <div className="mb-3">
-              <h2 className="text-lg font-semibold text-slate-950">
-                Your latest vitals
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Most recent measurements recorded for your account.
-              </p>
-            </div>
-
-            <div className={styles.vitals}>
-              {vitalCards.map((vital) => {
-                const Icon = vital.icon;
-
-                return (
-                  <article
-                    key={vital.title}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium text-slate-500">
-                          {vital.title}
-                        </p>
-                        <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
-                          {vital.value}
-                          {vital.value !== "--" && (
-                            <span className="ml-2 text-xs font-medium text-slate-500">
-                              {vital.unit}
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                      <div
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl ${vital.background} ${vital.color}`}
-                      >
-                        <Icon size={20} aria-hidden="true" />
-                      </div>
-                    </div>
-                    <p className="mt-2 text-xs font-medium text-slate-500">
-                      {vital.note}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
+        <div className={styles.grid}>
+          <section className={styles.vitals} aria-label="Your latest vitals">
+            {vitalCards.map(({ title, value, icon: Icon, note, background, color }) => {
+              const [number, ...unit] = value.split(" ");
+              return <article key={title}>
+                <div><span className={`${background} ${color}`}><Icon size={17} /></span>{title}</div>
+                <strong>{number} <small>{unit.join(" ")}</small></strong>
+                <p>{value === "--" ? "No reading yet" : note}</p>
+              </article>;
+            })}
           </section>
-
-          <div className={`mt-4 ${styles.columns}`}>
-            <DashboardHealthTrends
-              familyId={familyId}
-              trends={trends}
-              latestVitals={latestVitals}
-            />
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
+          <DashboardHealthTrends key={familyId} familyId={familyId} trends={trends} />
+          <section className={styles.capacity}>
+            <div className={styles.top}>
+              <h2>Family plan</h2>
+              <Link href={`/subscription?familyId=${familyId}`}>{plan.name}<ArrowUpRight size={16} /></Link>
+            </div>
+            {[
+              { label: "Shared storage", used: bytes / 1048576, max: plan.storageMB, unit: " MB" },
+              { label: "Family members", used: familyOverview.length, max: plan.members, unit: "" },
+            ].map(({ label, used, max, unit }) => (
+              <div className={styles.meter} key={label}>
+                <p>{label}</p>
+                <strong>{used > 0 && used < 0.01 ? "<0.01" : used.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                  <small> / {max.toLocaleString("en-IN")}{unit}</small></strong>
+                <div><span style={{ width: Math.min(100, used / max * 100) + "%" }} /></div>
+              </div>
+            ))}
+          </section>
+          <section className={styles.visits}>
+            <div className={styles.top}>
+              <h2>Upcoming appointments</h2>
+              <Link href={`/appointments?familyId=${familyId}`} aria-label="View all appointments"><ArrowUpRight size={19} /></Link>
+            </div>
+            {!upcomingAppointments.length && <Link className={styles.empty} href={`/appointments?familyId=${familyId}`}>
+              <CalendarDays size={24} />No upcoming appointments<span>Schedule a visit</span>
+            </Link>}
+            {upcomingAppointments.map(visit => (
+              <Link key={visit.id} href={`/appointments?familyId=${familyId}`} className={styles.row}>
+                <CalendarDays size={19} />
                 <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Upcoming appointments
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Your family&apos;s next visits.
-                  </p>
+                  <strong>{visit.hospitalName}</strong>
+                  <p>{visit.patient.profile?.name || visit.patient.username} {visit.doctorName && "· " + visit.doctorName}</p>
+                  <p>{formatAppointmentDate(visit.appointmentDate, visit.timeZone)} · {formatAppointmentTime(visit.appointmentDate, visit.timeZone)}</p>
                 </div>
-                <Link
-                  href={`/appointments?familyId=${encodeURIComponent(familyId)}`}
-                  className="text-sm font-semibold text-teal-700 hover:text-teal-800"
-                >
-                  View all
-                </Link>
+              </Link>
+            ))}
+          </section>
+          <section className={styles.members}>
+            <div className={styles.top}>
+              <h2>Family health overview</h2>
+              <Link href={`/family/${familyId}`}>Open family <ArrowUpRight size={16} /></Link>
+            </div>
+            {familyOverview.map(member => <div className={styles.row} key={member.id}>
+              <span>{member.name.charAt(0).toUpperCase()}</span>
+              <div>
+                <strong>{member.name}</strong>
+                {member.lastUpdatedAt && <p>BP {member.vitals.bloodPressure} · Weight {member.vitals.weight} · SpO₂ {member.vitals.spo2}</p>}
               </div>
-
-              <div className="mt-5 space-y-3">
-                {upcomingAppointments.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center">
-                    <CalendarDays
-                      className="mx-auto text-slate-400"
-                      size={26}
-                      aria-hidden="true"
-                    />
-                    <p className="mt-3 text-sm font-medium text-slate-700">
-                      No upcoming appointments
-                    </p>
-                  </div>
-                ) : (
-                  upcomingAppointments.map((appointment) => {
-                    const patientName =
-                      appointment.patient.profile?.name ||
-                      appointment.patient.username;
-
-                    return (
-                      <article
-                        key={appointment.id}
-                        className="rounded-xl bg-slate-50 p-4"
-                      >
-                        <div className="flex gap-3">
-                          <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-teal-100 text-teal-800">
-                            <span className="text-[9px] font-bold uppercase">
-                              {new Intl.DateTimeFormat("en-IN", {
-                                month: "short",
-                                timeZone: appointment.timeZone,
-                              }).format(appointment.appointmentDate)}
-                            </span>
-                            <span className="text-lg font-bold leading-none">
-                              {new Intl.DateTimeFormat("en-IN", {
-                                day: "numeric",
-                                timeZone: appointment.timeZone,
-                              }).format(appointment.appointmentDate)}
-                            </span>
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="truncate text-sm font-semibold text-slate-900">
-                              {appointment.hospitalName}
-                            </h3>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {patientName}
-                              {appointment.doctorName
-                                ? ` · ${appointment.doctorName}`
-                                : ""}
-                            </p>
-                            <p className="mt-2 text-xs font-semibold text-teal-700">
-                              {formatAppointmentTime(
-                                appointment.appointmentDate,
-                                appointment.timeZone,
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </div>
-            </section>
-          </div>
-
-          <div className={`mt-4 ${styles.columns}`}>
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Family health overview
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Latest data shared with {familyName}.
-                  </p>
+              <small>{relativeUpdateLabel(member.lastUpdatedAt)}</small>
+            </div>)}
+          </section>
+          <section className={styles.records}>
+            <div className={styles.top}>
+              <h2>Recent records</h2>
+              <Link href={`/health-records?familyId=${familyId}`} aria-label="View all records"><ArrowUpRight size={19} /></Link>
+            </div>
+            {!recentMedicalRecords.length && <Link className={styles.empty} href={`/health-records?familyId=${familyId}`}>
+              <FileText size={22} />No medical records yet<span>Add a record</span>
+            </Link>}
+            {recentMedicalRecords.slice(0, 3).map(record =>
+              <a key={record.id} className={styles.row} href={`/api/medical-records/${record.id}/view`} target="_blank" rel="noreferrer">
+                <FileText size={19} />
+                <div><strong>{record.title}</strong>
+                  <p>{record.user.profile?.name || record.user.username} · {record.type.replaceAll("_", " ")}</p>
                 </div>
-                <Link
-                  href={`/family/${familyId}`}
-                  className="text-sm font-semibold text-teal-700 hover:text-teal-800"
-                >
-                  Open family
-                </Link>
-              </div>
-
-              <div className="mt-4 divide-y divide-slate-100">
-                {familyOverview.map((member) => (
-                  <div
-                    key={member.id}
-                    className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-sm font-bold text-teal-700">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {member.name}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          BP {member.vitals.bloodPressure} · Weight{" "}
-                          {member.vitals.weight} · SpO₂ {member.vitals.spo2}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                        member.lastUpdatedAt
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {member.lastUpdatedAt ? "Data available" : "No shared data"}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {relativeUpdateLabel(member.lastUpdatedAt)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">
-                    Recent records
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Latest authorized documents.
-                  </p>
-                </div>
-                <Link
-                  href={`/health-records?familyId=${familyId}`}
-                  className="text-sm font-semibold text-teal-700 hover:text-teal-800"
-                >
-                  View all
-                </Link>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {recentMedicalRecords.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center">
-                    <FileText
-                      className="mx-auto text-slate-400"
-                      size={26}
-                      aria-hidden="true"
-                    />
-                    <p className="mt-3 text-sm font-medium text-slate-700">
-                      No medical records yet
-                    </p>
-                  </div>
-                ) : (
-                  recentMedicalRecords.slice(0, 3).map((record) => (
-                    <a
-                      key={record.id}
-                      href={`/api/medical-records/${record.id}/view`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 transition hover:bg-slate-100"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                        <FileText size={17} aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {record.title}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {record.user.profile?.name ||
-                            record.user.username}{" "}
-                          · {record.type.replaceAll("_", " ")} ·{" "}
-                          {new Intl.DateTimeFormat("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                          }).format(record.createdAt)}
-                        </p>
-                      </div>
-                    </a>
-                  ))
-                )}
-              </div>
-            </section>
-          </div>
+                <small>{record.createdAt.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small>
+              </a>)}
+          </section>
         </div>
       </div>
     </div>
